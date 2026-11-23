@@ -8,12 +8,12 @@ export const home = {
   track: '#F3ECE4',
   ink: '#231A14',
   muted: '#6B5D52',
-  orange: '#FF8B3D',
-  orangeSoft: '#FFEBDC',
-  orangeInk: '#A84A12',
+  orange: '#FFB27A',
+  orangeSoft: '#FFE8D6',
+  orangeInk: '#D4894A',
   quoteInk: '#6A3A1B',
-  warnInk: '#A8380C',
-  warnBar: '#D9480F',
+  warnInk: '#BA7544',
+  warnBar: '#E89555',
   bad: '#B3261E',
   badSoft: '#FDE3E1',
   green: '#2F7A55',
@@ -45,9 +45,9 @@ export type CategoryLook = {
 
 const LOOKS: Record<string, CategoryLook> = {
   Comida: {
-    bar: '#FF8B3D',
-    tint: '#FFEBDC',
-    ink: '#A84A12',
+    bar: '#FFB27A',
+    tint: '#FFE8D6',
+    ink: '#D4894A',
     icon: { ios: 'fork.knife', android: 'restaurant', web: 'restaurant' },
   },
   Movilidad: {

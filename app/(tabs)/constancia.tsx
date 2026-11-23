@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { AvatarFace } from '@/src/components/AvatarFace';
@@ -17,9 +23,12 @@ import {
   worstSpentRatio,
 } from '@/src/theme/companions';
 import { colors } from '@/src/theme/colors';
+import { homeFonts } from '@/src/theme/home';
 
 export default function ConstanciaScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const stackStats = width < 360;
   const {
     ready,
     expenses,
@@ -89,7 +98,7 @@ export default function ConstanciaScreen() {
       onRefresh={onRefresh}>
       <View style={styles.rankCard}>
         <View style={styles.rankHeader}>
-          <RankBadge tier={kda.tier} size={72} />
+          <RankBadge tier={kda.tier} size={60} />
           <View style={styles.rankCopy}>
             <Text style={styles.rankName}>Rango {kda.tier}</Text>
             <Text style={styles.rankHint}>
@@ -105,8 +114,8 @@ export default function ConstanciaScreen() {
         <View style={styles.rankBar}>
           <BudgetBar
             percent={rankProgressPercent}
-            color={colors.primaryMid}
-            height={10}
+            color={colors.primary}
+            height={8}
           />
         </View>
         <View style={styles.rankMeta}>
@@ -122,7 +131,7 @@ export default function ConstanciaScreen() {
       </View>
 
       <View style={styles.streakBanner}>
-        <AvatarFace role={role} mood={mood} photoUri={photoUri} size={44} />
+        <AvatarFace role={role} mood={mood} photoUri={photoUri} size={40} />
         <Text style={styles.streakText}>
           {streakDays > 0
             ? `¡Llevas ${streakDays} día${streakDays === 1 ? '' : 's'} registrando tus gastos!`
@@ -130,18 +139,18 @@ export default function ConstanciaScreen() {
         </Text>
       </View>
 
-      <View style={styles.statRow}>
-        <View style={styles.statCard}>
+      <View style={[styles.statRow, stackStats && styles.statStack]}>
+        <View style={[styles.statCard, stackStats && styles.statCardFull]}>
           <Text style={styles.statIcon}>🔥</Text>
           <Text style={styles.statValue}>{streakDays}</Text>
           <Text style={styles.statLabel}>Días de racha</Text>
         </View>
-        <View style={styles.statCard}>
+        <View style={[styles.statCard, stackStats && styles.statCardFull]}>
           <Text style={styles.statIcon}>☰</Text>
           <Text style={styles.statValue}>{expenses.length}</Text>
           <Text style={styles.statLabel}>Registros</Text>
         </View>
-        <View style={styles.statCard}>
+        <View style={[styles.statCard, stackStats && styles.statCardFull]}>
           <Text style={styles.statIcon}>⚑</Text>
           <Text style={styles.statValue}>{goalsDone}</Text>
           <Text style={styles.statLabel}>Metas cumplidas</Text>
@@ -151,8 +160,16 @@ export default function ConstanciaScreen() {
       <View style={styles.nextCard}>
         <View style={styles.nextTop}>
           <Text style={styles.nextEyebrow}>Tu siguiente paso</Text>
-          <View style={styles.nextBadge}>
-            <Text style={styles.nextBadgeText}>
+          <View
+            style={[
+              styles.nextBadge,
+              recordedToday && styles.nextBadgeDone,
+            ]}>
+            <Text
+              style={[
+                styles.nextBadgeText,
+                recordedToday && styles.nextBadgeDoneText,
+              ]}>
               {recordedToday ? 'Hecho hoy' : '+1 día de racha'}
             </Text>
           </View>
@@ -197,105 +214,118 @@ export default function ConstanciaScreen() {
 
 const styles = StyleSheet.create({
   muted: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: homeFonts.body,
     color: colors.inkMuted,
   },
   rankCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 12,
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 10,
   },
   rankHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginBottom: 16,
+    gap: 12,
+    marginBottom: 12,
   },
   rankCopy: {
     flex: 1,
+    minWidth: 0,
   },
   rankName: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 22,
+    fontFamily: homeFonts.heading,
+    fontSize: 20,
     color: colors.ink,
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   rankHint: {
-    marginTop: 4,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 13,
-    lineHeight: 18,
+    marginTop: 3,
+    fontFamily: homeFonts.body,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.inkMuted,
   },
   rankBar: {
-    marginBottom: 8,
+    marginBottom: 6,
   },
   rankMeta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
   },
   rankMetaLeft: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: homeFonts.medium,
     fontSize: 12,
     color: colors.ink,
   },
   rankMetaRight: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: homeFonts.body,
     fontSize: 12,
     color: colors.inkMuted,
   },
   streakBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#E7F0D8',
-    borderRadius: 18,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 12,
-  },
-  streakAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    gap: 10,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: '#F5D4BB',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 10,
   },
   streakText: {
     flex: 1,
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: homeFonts.semibold,
     fontSize: 13,
     lineHeight: 18,
     color: colors.ink,
   },
   statRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+  statStack: {
+    flexDirection: 'column',
   },
   statCard: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 96,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
-    paddingVertical: 14,
+    borderRadius: 14,
+    paddingVertical: 12,
     paddingHorizontal: 8,
     alignItems: 'center',
   },
+  statCardFull: {
+    flexBasis: '100%',
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    gap: 10,
+    paddingHorizontal: 12,
+  },
   statIcon: {
-    fontSize: 16,
-    marginBottom: 6,
+    fontSize: 15,
+    marginBottom: 4,
   },
   statValue: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 20,
+    fontFamily: homeFonts.number,
+    fontSize: 18,
     color: colors.ink,
   },
   statLabel: {
-    marginTop: 4,
-    fontFamily: 'DMSans_400Regular',
+    marginTop: 2,
+    fontFamily: homeFonts.body,
     fontSize: 10,
     color: colors.inkMuted,
     textAlign: 'center',
@@ -304,38 +334,45 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 12,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
   },
   nextTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 8,
+    marginBottom: 6,
   },
   nextEyebrow: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: homeFonts.bold,
     fontSize: 11,
     color: colors.inkMuted,
     letterSpacing: 0.3,
   },
   nextBadge: {
-    backgroundColor: '#E7F0D8',
+    backgroundColor: colors.primarySoft,
     borderRadius: 20,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
+  },
+  nextBadgeDone: {
+    backgroundColor: colors.limeSoft,
   },
   nextBadgeText: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: homeFonts.semibold,
     fontSize: 11,
-    color: '#5F7A4A',
+    color: colors.accent,
+  },
+  nextBadgeDoneText: {
+    color: colors.primaryMid,
   },
   nextTitle: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 18,
+    fontFamily: homeFonts.heading,
+    fontSize: 16,
     color: colors.ink,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   howLink: {
     flexDirection: 'row',
@@ -344,43 +381,43 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    marginBottom: 12,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    marginBottom: 10,
   },
   howIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.bgElevated,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   howIconText: {
-    fontFamily: 'DMSans_700Bold',
-    fontSize: 13,
-    color: colors.inkMuted,
+    fontFamily: homeFonts.bold,
+    fontSize: 12,
+    color: colors.accent,
   },
   howText: {
     flex: 1,
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: homeFonts.semibold,
     fontSize: 13,
     color: colors.ink,
   },
   chevron: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 22,
-    color: '#A3AD97',
+    fontFamily: homeFonts.body,
+    fontSize: 20,
+    color: colors.inkFaint,
   },
   ladderWrap: {
-    marginTop: 4,
+    marginTop: 2,
   },
   metricsLink: {
-    marginTop: -6,
-    marginBottom: 12,
-    fontFamily: 'DMSans_600SemiBold',
+    marginTop: -4,
+    marginBottom: 10,
+    fontFamily: homeFonts.semibold,
     fontSize: 13,
-    color: colors.primaryMid,
+    color: colors.accent,
   },
 });

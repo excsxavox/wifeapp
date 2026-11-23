@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
+import {
+  alertWarning,
+  showAlert,
+  toastSuccess,
+} from '@/src/domain/feedback';
 
 import { AvatarFace } from '@/src/components/AvatarFace';
 import { CategoryChip } from '@/src/components/CategoryChip';
@@ -15,6 +19,7 @@ import {
   moodFromRatio,
 } from '@/src/theme/companions';
 import { colors } from '@/src/theme/colors';
+import { homeFonts } from '@/src/theme/home';
 
 export default function RegistrarScreen() {
   const { categories, statuses, addExpense, checkWouldExceed, settings } =
@@ -71,12 +76,18 @@ export default function RegistrarScreen() {
     const over = checkWouldExceed(selected, value);
     if (over) {
       if (!settings.emergencyPinSet) {
-        showAlert('Presupuesto agotado', 'Esta categoría ya no tiene presupuesto. Configura un código de emergencia en Ajustes para forzar el gasto.');
+        showAlert(
+          'Presupuesto agotado',
+          'Esta categoría ya no tiene presupuesto. Configura un código de emergencia en Ajustes para forzar el gasto.'
+        );
         return;
       }
       const ok = await verifyEmergencyPin(pin);
       if (!ok) {
-        showAlert('Código incorrecto', 'Para gastar de más necesitas el código de emergencia.');
+        showAlert(
+          'Código incorrecto',
+          'Para gastar de más necesitas el código de emergencia.'
+        );
         return;
       }
     }
@@ -110,8 +121,12 @@ export default function RegistrarScreen() {
       title="Registrar gasto"
       subtitle="Un momento de calma antes de soltar el dinero."
       brandMinimal>
-      <View style={styles.coachBanner}>
-        <AvatarFace role={role} mood={mood} photoUri={photoUri} size={72} />
+      <View
+        style={[
+          styles.coachBanner,
+          exceeds && styles.coachBannerWarn,
+        ]}>
+        <AvatarFace role={role} mood={mood} photoUri={photoUri} size={56} />
         <View style={styles.coachCopy}>
           <Text style={styles.coachTitle}>
             {exceeds ? '¿Estás segura/o?' : '¿En qué vamos a gastar?'}
@@ -181,68 +196,72 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#E7F0D8',
-    borderRadius: 18,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: '#F5D4BB',
+    borderRadius: 16,
     paddingVertical: 10,
-    paddingLeft: 8,
+    paddingLeft: 10,
     paddingRight: 14,
-    marginBottom: 14,
-    minHeight: 88,
+    marginBottom: 12,
   },
-  coachAvatar: {
-    width: 78,
-    height: 78,
+  coachBannerWarn: {
+    backgroundColor: colors.warningSoft,
+    borderColor: '#E7C9A0',
   },
   coachCopy: {
     flex: 1,
+    minWidth: 0,
   },
   coachTitle: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 16,
+    fontFamily: homeFonts.heading,
+    fontSize: 15,
+    lineHeight: 20,
     color: colors.ink,
   },
   coachBody: {
-    marginTop: 4,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#6F7F5F',
+    marginTop: 3,
+    fontFamily: homeFonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.accent,
   },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 18,
+    padding: 14,
   },
   label: {
-    fontFamily: 'DMSans_700Bold',
-    fontSize: 13,
+    fontFamily: homeFonts.bold,
+    fontSize: 12,
     color: colors.ink,
     marginBottom: 8,
   },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   warn: {
     backgroundColor: colors.warningSoft,
     borderWidth: 1,
     borderColor: '#E7C9A0',
     borderRadius: 14,
-    padding: 14,
-    marginBottom: 16,
+    padding: 12,
+    marginBottom: 12,
   },
   warnTitle: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: homeFonts.bold,
     color: colors.warning,
     marginBottom: 4,
   },
   warnBody: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: homeFonts.body,
     color: colors.ink,
     marginBottom: 8,
-    lineHeight: 20,
+    lineHeight: 18,
+    fontSize: 13,
   },
 });

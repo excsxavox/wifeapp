@@ -7,7 +7,9 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   isAppGateAvailable,
@@ -19,7 +21,7 @@ import { AttentionCard, type AttentionItem } from '@/src/components/home/Attenti
 import { CategoryList } from '@/src/components/home/CategoryList';
 import { MonthCard } from '@/src/components/home/MonthCard';
 import { GoalTile, PorteroRow, RankTile } from '@/src/components/home/ProgressTiles';
-import { TodayHero } from '@/src/components/home/TodayHero';
+import { heroSheetOverlap, TodayHero } from '@/src/components/home/TodayHero';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { Screen } from '@/src/components/Screen';
 import { useBudget } from '@/src/context/BudgetContext';
@@ -37,8 +39,12 @@ const WIDE_BREAKPOINT = 900;
 
 export default function ResumenScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
+  const compact = width < 400;
+  const sheetOverlap = heroSheetOverlap(width, wide);
+  const sidePad = wide ? 28 : compact ? 16 : 20;
   const {
     ready,
     initError,
@@ -210,6 +216,26 @@ export default function ResumenScreen() {
     <AttentionCard items={attention} quote={quote} calmDetail={calmDetail} />
   );
 
+  const monthCard = (
+    <MonthCard
+      pace={pace}
+      totalBudget={totalBudget}
+      totalSpent={totalSpent}
+      currency={settings.currency}
+      onRegister={goRegister}
+      onPortero={goPortero}>
+      {wide ? (
+        <CategoryList
+          statuses={statuses}
+          currency={settings.currency}
+          onSeeAll={goBudget}
+          columns
+          framed={false}
+        />
+      ) : null}
+    </MonthCard>
+  );
+
   return (
     <Screen
       showBrand={false}
@@ -218,60 +244,62 @@ export default function ResumenScreen() {
       refreshing={refreshing}
       onRefresh={onRefresh}
       background={home.bg}>
-      {wide ? (
-        <View style={styles.wideWrap}>
-          <View style={styles.wideMain}>
-            {hero}
-            <MonthCard
-              pace={pace}
-              totalBudget={totalBudget}
-              totalSpent={totalSpent}
-              currency={settings.currency}
-              onRegister={goRegister}
-              onPortero={goPortero}>
-              <CategoryList
-                statuses={statuses}
-                currency={settings.currency}
-                onSeeAll={goBudget}
-                columns
-                framed={false}
-              />
-            </MonthCard>
+      <LinearGradient
+        colors={['#FFC49A', '#FFB27A', '#F0A06A']}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={[
+          styles.heroBand,
+          {
+            paddingTop: Math.max(insets.top, 10) + 4,
+            paddingHorizontal: sidePad,
+          },
+        ]}>
+        {hero}
+      </LinearGradient>
+
+      <View
+        style={[
+          styles.sheet,
+          {
+            marginTop: -sheetOverlap,
+            paddingHorizontal: sidePad,
+            borderTopLeftRadius: compact ? 24 : 32,
+            borderTopRightRadius: compact ? 24 : 32,
+          },
+        ]}>
+        {wide ? (
+          <View style={styles.wideWrap}>
+            <View style={styles.wideMain}>{monthCard}</View>
+            <View style={styles.wideSide}>
+              {attentionCard}
+              {isAndroid ? (
+                <PorteroRow
+                  active={gateReady && watchedCount > 0}
+                  watchedCount={watchedCount}
+                  onPress={goPortero}
+                />
+              ) : null}
+              {goal}
+              {rankTile}
+            </View>
           </View>
-          <View style={styles.wideSide}>
+        ) : (
+          <View style={styles.stack}>
+            {monthCard}
             {attentionCard}
-            {isAndroid ? (
-              <PorteroRow
-                active={gateReady && watchedCount > 0}
-                watchedCount={watchedCount}
-                onPress={goPortero}
-              />
-            ) : null}
-            {goal}
-            {rankTile}
-          </View>
-        </View>
-      ) : (
-        <View style={styles.stack}>
-          <View>
-            {hero}
-            <MonthCard
-              pace={pace}
-              totalBudget={totalBudget}
-              totalSpent={totalSpent}
+            <CategoryList
+              statuses={statuses}
               currency={settings.currency}
-              onRegister={goRegister}
-              onPortero={goPortero}
+              onSeeAll={goBudget}
             />
+            <View style={[styles.tiles, compact && styles.tilesStack]}>
+              {goal}
+              {rankTile}
+            </View>
           </View>
-          {attentionCard}
-          <CategoryList statuses={statuses} currency={settings.currency} onSeeAll={goBudget} />
-          <View style={styles.tiles}>
-            {goal}
-            {rankTile}
-          </View>
-        </View>
-      )}
+        )}
+      </View>
     </Screen>
   );
 }
@@ -321,38 +349,54 @@ function formatDateLine(date: Date): string {
 }
 
 const styles = StyleSheet.create({
-  homeContent: {
-    width: '100%',
-    alignSelf: 'stretch',
-    paddingHorizontal: 20,
-  },
   muted: {
     fontFamily: homeFonts.body,
     color: colors.inkMuted,
   },
+  heroBand: {
+    width: '100%',
+    zIndex: 1,
+  },
+  sheet: {
+    width: '100%',
+    flexGrow: 1,
+    zIndex: 2,
+    backgroundColor: home.bg,
+    paddingTop: 14,
+    paddingBottom: 8,
+  },
   stack: {
-    gap: 14,
+    gap: 12,
   },
   tiles: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
+  },
+  tilesStack: {
+    flexDirection: 'column',
   },
   wideWrap: {
     width: '100%',
     maxWidth: 1200,
     alignSelf: 'center',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     gap: 20,
   },
   wideMain: {
-    flex: 2,
+    flexGrow: 2,
+    flexShrink: 1,
+    flexBasis: 420,
     minWidth: 0,
   },
   wideSide: {
-    flex: 1,
-    minWidth: 280,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 280,
+    minWidth: 240,
     gap: 14,
-    paddingTop: 72,
+    paddingTop: 8,
   },
 });

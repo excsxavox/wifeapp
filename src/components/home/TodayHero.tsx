@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { CompanionPeek } from '@/src/components/home/CompanionPeek';
@@ -20,7 +20,67 @@ type Props = {
   wide: boolean;
 };
 
-/** Greeting, today's allowance in big type and the companion leaning on the month card. */
+type HeroScale = {
+  companion: number;
+  amount: number;
+  amountLine: number;
+  cents: number;
+  copyPadRight: number;
+  copyPadBottom: number;
+  peek: number;
+  showBubble: boolean;
+};
+
+function heroScale(width: number, wide: boolean): HeroScale {
+  if (wide) {
+    return {
+      companion: 148,
+      amount: 52,
+      amountLine: 58,
+      cents: 28,
+      copyPadRight: 168,
+      copyPadBottom: 22,
+      peek: 12,
+      showBubble: true,
+    };
+  }
+  if (width < 360) {
+    return {
+      companion: 84,
+      amount: 32,
+      amountLine: 36,
+      cents: 18,
+      copyPadRight: 88,
+      copyPadBottom: 24,
+      peek: 8,
+      showBubble: false,
+    };
+  }
+  if (width < 400) {
+    return {
+      companion: 100,
+      amount: 36,
+      amountLine: 40,
+      cents: 20,
+      copyPadRight: 108,
+      copyPadBottom: 26,
+      peek: 10,
+      showBubble: false,
+    };
+  }
+  return {
+    companion: 118,
+    amount: 40,
+    amountLine: 46,
+    cents: 22,
+    copyPadRight: 124,
+    copyPadBottom: 28,
+    peek: 10,
+    showBubble: false,
+  };
+}
+
+/** Greeting and today's allowance on the orange hero; companion peeks onto the sheet. */
 export function TodayHero({
   pace,
   currency,
@@ -32,14 +92,18 @@ export function TodayHero({
   onPressBell,
   wide,
 }: Props) {
+  const { width } = useWindowDimensions();
+  const scale = heroScale(width, wide);
   const money = moneyParts(pace.dailyAllowance, currency);
   const noMargin = pace.available <= 0;
 
   return (
-    <View>
+    <View style={styles.root}>
       <View style={styles.topBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.date}>{dateLine}</Text>
+        <View style={styles.topCopy}>
+          <Text style={styles.date} numberOfLines={1}>
+            {dateLine}
+          </Text>
           <Text style={styles.hello}>Hola, amor</Text>
         </View>
         <Pressable
@@ -62,15 +126,32 @@ export function TodayHero({
         </Pressable>
       </View>
 
-      <View style={styles.row}>
-        <View style={styles.copy}>
-          <Text style={[styles.label, wide && styles.labelWide]}>
+      <View style={styles.body}>
+        <View
+          style={[
+            styles.copy,
+            {
+              paddingRight: scale.copyPadRight,
+              paddingBottom: scale.copyPadBottom,
+            },
+          ]}>
+          <Text style={styles.label}>
             {noMargin ? 'Hoy no queda margen' : 'Hoy puedes gastar'}
           </Text>
-          <Text style={[styles.amount, wide && styles.amountWide]}>
+          <Text
+            style={[
+              styles.amount,
+              {
+                fontSize: scale.amount,
+                lineHeight: scale.amountLine,
+              },
+            ]}
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            minimumFontScale={0.7}>
             {money.symbol}
             {money.whole}
-            <Text style={[styles.cents, wide && styles.centsWide]}>,{money.cents}</Text>
+            <Text style={[styles.cents, { fontSize: scale.cents }]}>,{money.cents}</Text>
           </Text>
           <Text style={styles.hint}>
             {noMargin
@@ -80,17 +161,36 @@ export function TodayHero({
                 : `y seguir dentro del plan ${daysText(pace.daysLeft)}`}
           </Text>
         </View>
-        <View style={styles.companion}>
-          {wide ? (
+
+        <View
+          pointerEvents="none"
+          style={[
+            styles.companion,
+            {
+              width: scale.companion,
+              bottom: -scale.peek,
+            },
+          ]}>
+          {scale.showBubble ? (
             <View style={styles.bubble}>
               <Text style={styles.bubbleText}>{bubbleLine(mood)}</Text>
             </View>
           ) : null}
-          <CompanionPeek role={role} mood={mood} photoUri={photoUri} size={wide ? 180 : 140} />
+          <CompanionPeek
+            role={role}
+            mood={mood}
+            photoUri={photoUri}
+            size={scale.companion}
+          />
         </View>
       </View>
     </View>
   );
+}
+
+/** How much the white sheet should tuck under the companion (px). */
+export function heroSheetOverlap(width: number, wide: boolean): number {
+  return heroScale(width, wide).peek;
 }
 
 function daysText(days: number): string {
@@ -113,29 +213,40 @@ function bubbleLine(mood: CompanionMood): string {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    width: '100%',
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingTop: 8,
+    paddingBottom: 0,
+  },
+  topCopy: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
   },
   date: {
     fontFamily: homeFonts.body,
-    fontSize: 13,
-    color: home.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    color: 'rgba(58, 42, 31, 0.72)',
+    marginBottom: 2,
   },
   hello: {
     fontFamily: homeFonts.heading,
-    fontSize: 18,
+    fontSize: 17,
+    lineHeight: 22,
     color: home.ink,
   },
   bell: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
-    borderColor: home.line,
-    backgroundColor: home.surface,
+    borderColor: 'rgba(255,255,255,0.55)',
+    backgroundColor: 'rgba(255,255,255,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -143,78 +254,64 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -3,
     right: -3,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
     backgroundColor: home.bad,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeText: {
     fontFamily: homeFonts.bold,
-    fontSize: 11,
+    fontSize: 10,
     color: '#FFFFFF',
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginTop: 18,
+  body: {
+    position: 'relative',
+    width: '100%',
+    marginTop: 10,
+    minHeight: 108,
   },
   copy: {
-    flex: 1,
-    minWidth: 0,
-    paddingBottom: 18,
+    width: '100%',
+    zIndex: 1,
   },
   label: {
     fontFamily: homeFonts.semibold,
-    fontSize: 15,
-    color: home.muted,
-  },
-  labelWide: {
-    fontSize: 16,
+    fontSize: 13,
+    lineHeight: 18,
+    color: 'rgba(58, 42, 31, 0.78)',
+    marginBottom: 2,
   },
   amount: {
-    marginTop: 2,
     fontFamily: homeFonts.number,
-    fontSize: 48,
-    lineHeight: 56,
-    letterSpacing: -1.5,
+    letterSpacing: -1.2,
     color: home.ink,
-  },
-  amountWide: {
-    fontSize: 68,
-    lineHeight: 76,
-    letterSpacing: -2,
+    marginBottom: 4,
   },
   cents: {
     fontFamily: homeFonts.numberBold,
-    fontSize: 26,
-    letterSpacing: -0.5,
-  },
-  centsWide: {
-    fontSize: 36,
+    letterSpacing: -0.4,
   },
   hint: {
-    marginTop: 2,
     fontFamily: homeFonts.body,
-    fontSize: 13,
-    lineHeight: 18,
-    color: home.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    color: 'rgba(58, 42, 31, 0.72)',
   },
   companion: {
-    flexDirection: 'row',
+    position: 'absolute',
+    right: 0,
+    zIndex: 2,
     alignItems: 'flex-end',
-    gap: 12,
   },
   bubble: {
-    marginBottom: 60,
+    marginBottom: 12,
     maxWidth: 190,
-    backgroundColor: home.surface,
+    backgroundColor: 'rgba(255,255,255,0.72)',
     borderWidth: 1,
-    borderColor: home.line,
+    borderColor: 'rgba(255,255,255,0.9)',
     borderRadius: 16,
     borderBottomRightRadius: 4,
     paddingVertical: 10,

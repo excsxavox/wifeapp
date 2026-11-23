@@ -73,7 +73,11 @@ export function Screen({
     style,
   ];
 
-  const safeStyle = [styles.safe, edgeToEdge ? styles.safeEdgeToEdge : null, bg];
+  const safeStyle = [
+    styles.safe,
+    edgeToEdge && !background ? styles.safeEdgeToEdge : null,
+    bg,
+  ];
 
   if (!scroll) {
     return (
@@ -121,7 +125,6 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
     width: '100%',
-    backgroundColor: colors.bg,
   },
   brandWrap: {
     paddingHorizontal: 20,

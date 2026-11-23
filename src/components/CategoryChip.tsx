@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors } from '@/src/theme/colors';
+import { homeFonts } from '@/src/theme/home';
 
 type Props = {
   label: string;
@@ -16,11 +17,15 @@ export function CategoryChip({ label, color, selected, onPress }: Props) {
       style={[
         styles.chip,
         selected && {
-          backgroundColor: '#EDF3E5',
-          borderColor: '#8FA779',
+          backgroundColor: colors.primarySoft,
+          borderColor: colors.primaryMid,
         },
       ]}>
-      <Text style={[styles.text, selected && { color: colors.primary }]}>
+      <Text
+        style={[
+          styles.text,
+          selected && { color: colors.accent, fontFamily: homeFonts.bold },
+        ]}>
         {label}
       </Text>
     </Pressable>
@@ -33,17 +38,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 9,
+    paddingVertical: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E5E9DF',
+    borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
     marginRight: 8,
     marginBottom: 8,
   },
   text: {
     color: colors.text,
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 11,
+    fontFamily: homeFonts.medium,
+    fontSize: 12,
   },
 });

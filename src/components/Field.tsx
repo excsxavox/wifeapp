@@ -15,7 +15,7 @@ export function Field({ label, hint, right, style, ...rest }: Props) {
       <Text style={styles.label}>{label}</Text>
       <View style={styles.row}>
         <TextInput
-          placeholderTextColor="#A5AE9C"
+          placeholderTextColor={colors.inkFaint}
           style={[styles.input, style]}
           {...rest}
         />
@@ -28,14 +28,14 @@ export function Field({ label, hint, right, style, ...rest }: Props) {
 
 const styles = StyleSheet.create({
   wrap: {
-    marginBottom: 18,
+    marginBottom: 14,
   },
   label: {
     fontFamily: 'DMSans_500Medium',
     fontSize: 12,
     fontWeight: '600',
     color: colors.ink,
-    marginBottom: 9,
+    marginBottom: 7,
   },
   row: {
     flexDirection: 'row',
@@ -43,22 +43,22 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    backgroundColor: '#FCFDF9',
+    backgroundColor: colors.bgElevated,
     borderWidth: 1,
-    borderColor: '#DFE5D8',
+    borderColor: colors.borderStrong,
     borderRadius: 10,
-    minHeight: 46,
+    minHeight: 44,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
     fontFamily: 'DMSans_400Regular',
     fontSize: 14,
     color: colors.ink,
   },
   hint: {
-    marginTop: 8,
+    marginTop: 6,
     fontFamily: 'DMSans_400Regular',
     fontSize: 10,
-    color: '#919B85',
-    lineHeight: 16,
+    color: colors.inkMuted,
+    lineHeight: 15,
   },
 });

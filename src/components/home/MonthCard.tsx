@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { formatMoneyShort } from '@/src/domain/money';
@@ -33,6 +33,8 @@ export function MonthCard({
   onPortero,
   children,
 }: Props) {
+  const { width } = useWindowDimensions();
+  const stackActions = width < 360;
   const state = STATE_COPY[pace.state];
   const spentPct = Math.round(pace.spentRatio * 100);
   const barWidth = `${Math.min(100, Math.max(0, spentPct))}%` as const;
@@ -44,7 +46,11 @@ export function MonthCard({
         <Text style={styles.muted}>Disponible del mes</Text>
         <Text style={[styles.state, { color: state.color }]}>{state.label}</Text>
       </View>
-      <Text style={styles.available}>
+      <Text
+        style={styles.available}
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        minimumFontScale={0.75}>
         {formatMoneyShort(pace.available, currency)}
         <Text style={styles.of}>  de {formatMoneyShort(totalBudget, currency)}</Text>
       </Text>
@@ -66,10 +72,14 @@ export function MonthCard({
         </View>
       </View>
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, stackActions && styles.actionsStack]}>
         <Pressable
           onPress={onRegister}
-          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.primary,
+            stackActions && styles.actionFull,
+            pressed && styles.pressed,
+          ]}
           accessibilityRole="button">
           <SymbolView name={{ ios: 'plus', android: 'add', web: 'add' }} tintColor={home.ink} size={16} />
           <Text style={styles.primaryText} numberOfLines={1}>
@@ -78,7 +88,11 @@ export function MonthCard({
         </Pressable>
         <Pressable
           onPress={onPortero}
-          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.secondary,
+            stackActions && styles.actionFull,
+            pressed && styles.pressed,
+          ]}
           accessibilityRole="button">
           <SymbolView
             name={{ ios: 'shield', android: 'shield', web: 'shield' }}
@@ -102,29 +116,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: home.line,
     borderRadius: 24,
-    padding: 18,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
     gap: 14,
   },
   headRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    gap: 8,
+    gap: 10,
   },
   muted: {
     fontFamily: homeFonts.body,
     fontSize: 14,
+    lineHeight: 20,
     color: home.muted,
   },
   state: {
     fontFamily: homeFonts.bold,
     fontSize: 13,
+    lineHeight: 18,
   },
   available: {
     fontFamily: homeFonts.number,
     fontSize: 28,
+    lineHeight: 34,
     letterSpacing: -0.6,
     color: home.ink,
+    paddingVertical: 2,
   },
   of: {
     fontFamily: homeFonts.numberBold,
@@ -166,13 +185,19 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
+  },
+  actionsStack: {
+    flexDirection: 'column',
   },
   // The main action takes more room than the secondary one, so its label
   // stays on one line on narrow phones.
   primary: {
-    flex: 1.4,
-    height: 48,
+    flexGrow: 1.4,
+    flexShrink: 1,
+    flexBasis: 140,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderRadius: 14,
     backgroundColor: home.orange,
@@ -181,6 +206,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  actionFull: {
+    flexGrow: 1,
+    flexBasis: '100%',
+    width: '100%',
+  },
   primaryText: {
     flexShrink: 1,
     fontFamily: homeFonts.bold,
@@ -188,8 +218,10 @@ const styles = StyleSheet.create({
     color: home.ink,
   },
   secondary: {
-    flex: 1,
-    height: 48,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 110,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderRadius: 14,
     backgroundColor: home.track,
