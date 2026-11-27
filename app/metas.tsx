@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
-import { useRouter } from 'expo-router';
+import { confirmAction, showAlert, toastSuccess } from '@/src/domain/feedback';
+import { Stack, useRouter } from 'expo-router';
 
 import { AvatarFace } from '@/src/components/AvatarFace';
 import { BudgetBar } from '@/src/components/BudgetBar';
@@ -16,36 +16,42 @@ import {
   worstSpentRatio,
 } from '@/src/theme/companions';
 import { colors } from '@/src/theme/colors';
-import { GOAL_ICONS, normalizeGoalIcon } from '@/src/theme/goalIcons';
+import {
+  GOAL_ICONS,
+  normalizeGoalIcon,
+  type GoalIcon,
+} from '@/src/theme/goalIcons';
 
 const GOAL_COLORS = ['#3B7050', '#88A2B0', '#BDA65F', '#B594AD', '#9B9F85'];
 
-const TEMPLATES = [
-  {
-    id: 'viaje',
-    label: 'Viaje',
-    name: 'Mi próximo viaje',
-    icon: '✈️' as const,
-    color: '#3B7050',
-    target: '1000',
-  },
-  {
-    id: 'emergencias',
-    label: 'Emergencias',
-    name: 'Fondo de emergencias',
-    icon: '🛟' as const,
-    color: '#BDA65F',
-    target: '500',
-  },
-  {
-    id: 'estudios',
-    label: 'Estudios',
-    name: 'Estudios',
-    icon: '🎓' as const,
-    color: '#88A2B0',
-    target: '800',
-  },
-] as const;
+type GoalTemplate = {
+  id: string;
+  label: string;
+  /** Nombre sugerido; vacío = la usuaria escribe el suyo. */
+  name: string;
+  /** Icono sugerido; null = conservar el que ya eligió. */
+  icon: GoalIcon | null;
+  color: string;
+  /** Monto sugerido; vacío = no tocar lo que ya escribió. */
+  target: string;
+};
+
+/** Las primeras 5 se ven siempre; el resto aparece con «Ver más». */
+const COLLAPSED_TEMPLATE_COUNT = 5;
+
+const TEMPLATES: GoalTemplate[] = [
+  { id: 'viaje', label: 'Viaje', name: 'Mi próximo viaje', icon: '✈️', color: '#3B7050', target: '1000' },
+  { id: 'casa', label: 'Casa', name: 'Mi casa', icon: '🏠', color: '#B594AD', target: '5000' },
+  { id: 'estudios', label: 'Estudios', name: 'Estudios', icon: '🎓', color: '#88A2B0', target: '800' },
+  { id: 'emergencias', label: 'Emergencias', name: 'Fondo de emergencias', icon: '🛟', color: '#BDA65F', target: '500' },
+  { id: 'propia', label: 'Personalizada', name: '', icon: null, color: GOAL_COLORS[0], target: '' },
+  { id: 'boda', label: 'Boda', name: 'Mi boda', icon: '💍', color: '#B594AD', target: '3000' },
+  { id: 'auto', label: 'Auto', name: 'Mi próximo auto', icon: '🚗', color: '#88A2B0', target: '4000' },
+  { id: 'tecnologia', label: 'Tecnología', name: 'Equipo nuevo', icon: '💻', color: '#3B7050', target: '900' },
+  { id: 'regalo', label: 'Regalo', name: 'Regalo especial', icon: '🎁', color: '#BDA65F', target: '200' },
+  { id: 'salud', label: 'Salud', name: 'Salud y bienestar', icon: '💪', color: '#7B9984', target: '400' },
+  { id: 'crecer', label: 'Crecer', name: 'Mi fondo para crecer', icon: '🌱', color: '#9B9F85', target: '1000' },
+];
 
 const HORIZONS = [
   { id: 'none', label: 'Sin fecha', months: null },
@@ -82,6 +88,8 @@ export default function MetasScreen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [contribution, setContribution] = useState('');
   const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [iconOpen, setIconOpen] = useState(false);
 
   const available = Math.max(0, totalBudget - totalSpent);
   const role = settings.companionRole ?? 'esposa';
@@ -104,14 +112,18 @@ export default function MetasScreen() {
     return date.toISOString().slice(0, 10);
   }, [horizonId]);
 
+  const visibleTemplates = TEMPLATES.slice(0, COLLAPSED_TEMPLATE_COUNT);
+  const hiddenTemplates = TEMPLATES.slice(COLLAPSED_TEMPLATE_COUNT);
+  const activeHidden = hiddenTemplates.find((t) => t.id === templateId);
+
   const applyTemplate = (id: string) => {
     const template = TEMPLATES.find((item) => item.id === id);
     if (!template) return;
     setTemplateId(template.id);
     setName(template.name);
-    setIcon(template.icon);
+    if (template.icon) setIcon(template.icon);
     setColor(template.color);
-    if (!editingId) {
+    if (!editingId && template.target) {
       setTarget(template.target);
       setSaved('0');
     }
@@ -140,10 +152,10 @@ export default function MetasScreen() {
     setColor(goal.color);
     setIcon(normalizeGoalIcon(goal.icon));
     setContribution('');
-    const matched = TEMPLATES.find(
-      (t) => t.name === goal.name || t.icon === goal.icon
-    );
-    setTemplateId(matched?.id ?? 'viaje');
+    const matched =
+      TEMPLATES.find((t) => t.name && t.name === goal.name) ??
+      TEMPLATES.find((t) => t.icon && t.icon === goal.icon);
+    setTemplateId(matched?.id ?? 'propia');
     setHorizonId('none');
     setMode('form');
   };
@@ -292,48 +304,25 @@ export default function MetasScreen() {
   }
 
   return (
-    <Screen
-      title={editingId ? 'Editar meta' : 'Crear meta'}
-      subtitle="Dale un propósito a tu ahorro"
-      showBrand={false}
-      right={
-        <Pressable style={styles.currencyBadge}>
-          <Text style={styles.currencyText}>{settings.currency}</Text>
-        </Pressable>
-      }>
-      <Text style={styles.heroTitle}>¿Qué quieres lograr?</Text>
-      <Text style={styles.heroSub}>Vamos paso a paso. Tú eliges la meta.</Text>
-
-      <View style={styles.coachBanner}>
-        <AvatarFace role={role} mood={mood} photoUri={photoUri} size={64} />
-        <Text style={styles.coachText}>
-          Empieza con una plantilla o escribe la tuya. Verás la vista previa
-          abajo antes de guardar.
-        </Text>
-      </View>
-
-      {savingsGoals.length > 0 ? (
-        <Pressable onPress={() => setMode('list')} style={styles.backToList}>
-          <Text style={styles.backToListText}>← Ver mis metas</Text>
-        </Pressable>
-      ) : null}
-
-      <Field
-        label="Nombre de tu meta"
-        value={name}
-        onChangeText={setName}
-        placeholder="Mi próximo viaje"
+    <Screen showBrand={false}>
+      <Stack.Screen
+        options={{ title: editingId ? 'Editar meta' : 'Crear meta' }}
       />
 
+      <View style={styles.questionRow}>
+        <AvatarFace role={role} mood={mood} photoUri={photoUri} size={76} />
+        <Text style={styles.question}>¿Para qué quieres ahorrar?</Text>
+      </View>
+
       <View style={styles.chips}>
-        {TEMPLATES.map((template) => {
+        {visibleTemplates.map((template) => {
           const active = templateId === template.id;
           return (
             <Pressable
               key={template.id}
               onPress={() => applyTemplate(template.id)}
               style={[styles.chip, active && styles.chipActive]}>
-              <Text style={styles.chipIcon}>{template.icon}</Text>
+              <Text style={styles.chipIcon}>{template.icon ?? '✏️'}</Text>
               <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
                 {template.label}
               </Text>
@@ -341,12 +330,61 @@ export default function MetasScreen() {
             </Pressable>
           );
         })}
+        <Pressable
+          onPress={() => setMoreOpen((value) => !value)}
+          style={[styles.chip, activeHidden && styles.chipActive]}>
+          {activeHidden ? (
+            <Text style={styles.chipIcon}>{activeHidden.icon ?? '✏️'}</Text>
+          ) : null}
+          <Text
+            style={[
+              styles.chipLabel,
+              activeHidden && styles.chipLabelActive,
+            ]}>
+            {activeHidden ? activeHidden.label : 'Ver más'}
+          </Text>
+          <Text
+            style={[
+              styles.chipMoreIcon,
+              activeHidden && styles.chipLabelActive,
+            ]}>
+            {moreOpen ? '˄' : '⌄'}
+          </Text>
+        </Pressable>
       </View>
+
+      {moreOpen ? (
+        <View style={styles.moreList}>
+          {hiddenTemplates.map((template) => {
+            const active = templateId === template.id;
+            return (
+              <Pressable
+                key={template.id}
+                onPress={() => {
+                  applyTemplate(template.id);
+                  setMoreOpen(false);
+                }}
+                style={[styles.moreRow, active && styles.moreRowActive]}>
+                <Text style={styles.chipIcon}>{template.icon ?? '✏️'}</Text>
+                <Text style={styles.moreLabel}>{template.label}</Text>
+                {active ? <Text style={styles.moreCheck}>✓</Text> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <Field
+        label="Nombre de la meta"
+        value={name}
+        onChangeText={setName}
+        placeholder="Ej. Boda de Ana, moto nueva, curso de inglés…"
+      />
 
       <View style={styles.amountRow}>
         <View style={styles.amountCol}>
           <Field
-            label="Monto objetivo"
+            label={`Monto objetivo (${settings.currency})`}
             value={target}
             onChangeText={setTarget}
             keyboardType="decimal-pad"
@@ -383,20 +421,31 @@ export default function MetasScreen() {
       </View>
 
       <Text style={styles.sectionLabel}>Icono de la meta</Text>
-      <Text style={styles.iconsHint}>Elige uno de estos 10 iconos.</Text>
-      <View style={styles.iconsGrid}>
-        {GOAL_ICONS.map((option) => (
-          <Pressable
-            key={option}
-            onPress={() => setIcon(option)}
-            style={[
-              styles.iconChip,
-              icon === option && styles.iconChipActive,
-            ]}>
-            <Text style={styles.chipIcon}>{option}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Pressable
+        onPress={() => setIconOpen((value) => !value)}
+        style={styles.iconSelect}>
+        <Text style={styles.chipIcon}>{icon}</Text>
+        <Text style={styles.iconSelectLabel}>Cambiar icono</Text>
+        <Text style={styles.chipMoreIcon}>{iconOpen ? '˄' : '⌄'}</Text>
+      </Pressable>
+      {iconOpen ? (
+        <View style={styles.iconPanel}>
+          {GOAL_ICONS.map((option) => {
+            const active = icon === option;
+            return (
+              <Pressable
+                key={option}
+                onPress={() => {
+                  setIcon(option);
+                  setIconOpen(false);
+                }}
+                style={[styles.iconOption, active && styles.iconChipActive]}>
+                <Text style={styles.chipIcon}>{option}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
 
       <Text style={styles.sectionLabel}>Color</Text>
       <View style={styles.customizeRow}>
@@ -580,8 +629,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+    borderColor: colors.primaryMid,
+    backgroundColor: colors.primaryMid,
   },
   chipIcon: {
     fontSize: 14,
@@ -589,16 +638,67 @@ const styles = StyleSheet.create({
   chipLabel: {
     fontFamily: 'DMSans_500Medium',
     fontSize: 12,
-    color: colors.inkMuted,
+    color: colors.text,
   },
   chipLabelActive: {
-    color: colors.ink,
+    color: '#FFFFFF',
     fontFamily: 'DMSans_700Bold',
   },
   chipCheck: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 12,
-    color: colors.primary,
+    color: '#FFFFFF',
+  },
+  chipMoreIcon: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13,
+    color: colors.inkMuted,
+    marginTop: -2,
+  },
+  moreList: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 6,
+    marginTop: -8,
+    marginBottom: 16,
+  },
+  moreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  moreRowActive: {
+    backgroundColor: colors.primarySoft,
+  },
+  moreLabel: {
+    flex: 1,
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 13,
+    color: colors.ink,
+  },
+  moreCheck: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 13,
+    color: colors.accent,
+  },
+  questionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 18,
+  },
+  question: {
+    flex: 1,
+    fontFamily: 'Manrope_800ExtraBold',
+    fontSize: 20,
+    lineHeight: 26,
+    letterSpacing: -0.5,
+    color: colors.ink,
   },
   amountRow: {
     flexDirection: 'row',
@@ -607,18 +707,43 @@ const styles = StyleSheet.create({
   amountCol: {
     flex: 1,
   },
-  iconsHint: {
-    marginTop: -4,
+  iconSelect: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.bgElevated,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     marginBottom: 10,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 12,
-    color: colors.inkMuted,
   },
-  iconsGrid: {
+  iconSelectLabel: {
+    flex: 1,
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 13,
+    color: colors.ink,
+  },
+  iconPanel: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 8,
     marginBottom: 16,
+  },
+  iconOption: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   customizeRow: {
     flexDirection: 'row',
@@ -657,16 +782,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 12,
     fontFamily: 'DMSans_700Bold',
-  },
-  iconChip: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   iconChipActive: {
     borderColor: colors.primary,

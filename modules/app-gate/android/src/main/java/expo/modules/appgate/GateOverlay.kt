@@ -341,7 +341,7 @@ class GateOverlay(private val service: AccessibilityService) {
     } else {
       val hint = TextView(service).apply {
         text = "?"
-        setTextColor(Color.WHITE)
+        setTextColor(COLOR_INK)
         textSize = 12f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
@@ -459,7 +459,7 @@ class GateOverlay(private val service: AccessibilityService) {
     val (title, subtitle) = copy(role, label, item)
     bubble.addView(TextView(service).apply {
       text = title
-      setTextColor(COLOR_PRIMARY)
+      setTextColor(COLOR_ACCENT)
       textSize = 15f
       typeface = Typeface.DEFAULT_BOLD
       setPadding(0, dp(6), 0, 0)
@@ -515,11 +515,11 @@ class GateOverlay(private val service: AccessibilityService) {
       setPadding(0, dp(10), 0, 0)
     }
     actions.addView(
-      button("Solo mirar", COLOR_LIME, COLOR_PRIMARY) { answerIntent(browseOnly = true) },
+      button("Solo mirar", COLOR_LIME, COLOR_ACCENT) { answerIntent(browseOnly = true) },
       LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) }
     )
     actions.addView(
-      button("Voy a gastar", COLOR_PRIMARY, Color.WHITE) { answerIntent(browseOnly = false) },
+      button("Voy a gastar", COLOR_PRIMARY, COLOR_ON_PRIMARY) { answerIntent(browseOnly = false) },
       LinearLayout.LayoutParams(0, dp(40), 1f)
     )
     bubble.addView(actions)
@@ -559,11 +559,11 @@ class GateOverlay(private val service: AccessibilityService) {
       setPadding(0, dp(10), 0, 0)
     }
     actions.addView(
-      button("No gasté nada", COLOR_LIME, COLOR_PRIMARY) { settleNothing() },
+      button("No gasté nada", COLOR_LIME, COLOR_ACCENT) { settleNothing() },
       LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) }
     )
     actions.addView(
-      button("Guardar", COLOR_PRIMARY, Color.WHITE) {
+      button("Guardar", COLOR_PRIMARY, COLOR_ON_PRIMARY) {
         val value = amount.text.toString().replace(',', '.').replace(Regex("[^0-9.]"), "").toDoubleOrNull()
         if (value == null || value <= 0.0) {
           amount.error = "Escribe el monto"
@@ -592,7 +592,7 @@ class GateOverlay(private val service: AccessibilityService) {
           if (selected) COLOR_PRIMARY else COLOR_BORDER,
           dp(1)
         )
-        chip.setTextColor(if (selected) Color.WHITE else COLOR_PRIMARY)
+        chip.setTextColor(if (selected) COLOR_ON_PRIMARY else COLOR_ACCENT)
       }
     }
     config.categories.forEach { category ->
@@ -919,7 +919,7 @@ class GateOverlay(private val service: AccessibilityService) {
     "angry" -> COLOR_DANGER
     "annoyed" -> Color.parseColor("#BA7544")
     "uneasy" -> Color.parseColor("#C4A35A")
-    else -> COLOR_PRIMARY
+    else -> COLOR_ACCENT
   }
 
   private fun startMotion(
@@ -1174,13 +1174,16 @@ class GateOverlay(private val service: AccessibilityService) {
   }
 
   companion object {
-    private val COLOR_PRIMARY = Color.parseColor("#244D3B")
-    private val COLOR_LIME = Color.parseColor("#D9EDAB")
-    private val COLOR_SOFT = Color.parseColor("#ECF2E6")
-    private val COLOR_BG = Color.parseColor("#F7F8F4")
-    private val COLOR_BORDER = Color.parseColor("#E0E5DA")
-    private val COLOR_MUTED = Color.parseColor("#7B857E")
-    private val COLOR_INK = Color.parseColor("#223C31")
+    // Paleta WifeApp (naranja de marca, igual que src/theme/colors.ts).
+    private val COLOR_PRIMARY = Color.parseColor("#FFB27A")
+    private val COLOR_ON_PRIMARY = Color.parseColor("#3A2A1F")
+    private val COLOR_ACCENT = Color.parseColor("#D4894A")
+    private val COLOR_LIME = Color.parseColor("#FFE8D6")
+    private val COLOR_SOFT = Color.parseColor("#FFF0E4")
+    private val COLOR_BG = Color.parseColor("#FBF6F1")
+    private val COLOR_BORDER = Color.parseColor("#EFE4DA")
+    private val COLOR_MUTED = Color.parseColor("#8A7A6E")
+    private val COLOR_INK = Color.parseColor("#3A2A1F")
     private val COLOR_DANGER = Color.parseColor("#BD6655")
   }
 }

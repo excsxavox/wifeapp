@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
+import { SymbolView } from 'expo-symbols';
 
-import { BudgetBar } from '@/src/components/BudgetBar';
 import { Field } from '@/src/components/Field';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { Screen } from '@/src/components/Screen';
 import { useBudget } from '@/src/context/BudgetContext';
-import { formatMoney, parseAmount } from '@/src/domain/money';
-import { categoryMeta, categoryPalette, colors } from '@/src/theme/colors';
+import { confirmAction, showAlert } from '@/src/domain/feedback';
+import { formatMoney, formatMoneyShort, parseAmount } from '@/src/domain/money';
+import { categoryPalette } from '@/src/theme/colors';
+import { categoryLook, home, homeFonts } from '@/src/theme/home';
 
 export default function PresupuestoScreen() {
   const {
@@ -29,15 +30,20 @@ export default function PresupuestoScreen() {
   const [newColor, setNewColor] = useState<string>(categoryPalette[4]);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const next: Record<number, string> = {};
-    for (const category of categories) {
-      next[category.id] = String(category.monthlyLimit);
+  const toggleEditing = () => {
+    if (!editing) {
+      const next: Record<number, string> = {};
+      for (const category of categories) {
+        next[category.id] = String(category.monthlyLimit);
+      }
+      setDrafts(next);
     }
-    setDrafts(next);
-  }, [categories]);
+    setEditing((value) => !value);
+  };
 
   const available = totalBudget - totalSpent;
+  const spentPercent =
+    totalBudget > 0 ? Math.min(100, (totalSpent / totalBudget) * 100) : 0;
   const monthLabel = useMemo(() => {
     const raw = new Date().toLocaleDateString('es-ES', {
       month: 'long',
@@ -99,12 +105,12 @@ export default function PresupuestoScreen() {
       `¿Borrar «${name}»? También se borrarán sus gastos.`,
       'Eliminar',
       async () => {
-            try {
-              await removeCategory(id);
-            } catch (error) {
-              showAlert('No se pudo eliminar', error instanceof Error ? error.message : 'Intenta de nuevo');
-            }
-          }
+        try {
+          await removeCategory(id);
+        } catch (error) {
+          showAlert('No se pudo eliminar', error instanceof Error ? error.message : 'Intenta de nuevo');
+        }
+      }
     );
   };
 
@@ -112,11 +118,13 @@ export default function PresupuestoScreen() {
     <Screen
       title="Presupuestos"
       brandMinimal
+      background={home.bg}
       right={
         <Pressable
           style={styles.editBtn}
-          onPress={() => setEditing((value) => !value)}>
-          <Text style={styles.editBtnText}>{editing ? 'Ver' : '✎'}</Text>
+          onPress={toggleEditing}
+          accessibilityRole="button">
+          <Text style={styles.editBtnText}>{editing ? 'Cancelar' : 'Editar'}</Text>
         </Pressable>
       }>
       <View style={styles.periodPill}>
@@ -125,28 +133,43 @@ export default function PresupuestoScreen() {
         <Text style={styles.periodChevron}>›</Text>
       </View>
 
-      <View style={styles.summaryCard}>
-        <View style={styles.summaryCol}>
-          <Text style={styles.summaryLabel}>Presupuesto mensual</Text>
-          <Text style={styles.summaryValue}>
-            {formatMoney(totalBudget, settings.currency)}
-          </Text>
+      <View style={styles.summary}>
+        <View style={styles.summaryTop}>
+          <View style={styles.summaryCol}>
+            <Text style={styles.summaryLabel}>Presupuesto mensual</Text>
+            <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(totalBudget, settings.currency)}
+            </Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryCol}>
+            <Text style={styles.summaryLabel}>Te quedan</Text>
+            <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(Math.max(available, 0), settings.currency)}
+            </Text>
+          </View>
         </View>
-        <View style={styles.summaryDivider} />
-        <View style={styles.summaryCol}>
-          <Text style={styles.summaryLabel}>Te quedan</Text>
-          <Text style={styles.summaryValue}>
-            {formatMoney(Math.max(available, 0), settings.currency)}
-          </Text>
+        <View style={styles.track}>
+          <View
+            style={[
+              styles.fill,
+              {
+                width: `${Math.round(spentPercent)}%`,
+                backgroundColor: spentPercent >= 100 ? home.bad : home.orange,
+              },
+            ]}
+          />
         </View>
+        <Text style={styles.summaryFoot}>
+          Gastado {formatMoneyShort(totalSpent, settings.currency)} de{' '}
+          {formatMoneyShort(totalBudget, settings.currency)}
+        </Text>
       </View>
 
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Por categoría</Text>
-        <Pressable onPress={() => setCreating((open) => !open)}>
-          <Text style={styles.addLink}>
-            {creating ? 'Cancelar' : '+ Nueva'}
-          </Text>
+        <Pressable onPress={() => setCreating((open) => !open)} hitSlop={10}>
+          <Text style={styles.addLink}>{creating ? 'Cancelar' : '+ Nueva'}</Text>
         </Pressable>
       </View>
 
@@ -188,31 +211,42 @@ export default function PresupuestoScreen() {
         </View>
       ) : null}
 
-      {statuses.map((status) => {
-        const meta = categoryMeta[status.name] ?? {
-          color: status.color,
-          tint: colors.bgElevated,
-        };
-        return (
-          <View key={status.id} style={styles.catCard}>
-            <View style={styles.catTop}>
-              <View style={[styles.catIcon, { backgroundColor: meta.tint }]}>
-                <View style={[styles.catDot, { backgroundColor: meta.color }]} />
+      <View style={styles.list}>
+        {statuses.map((status, index) => {
+          const look = categoryLook(status.name, status.id);
+          const over = status.overBudget || status.remaining < 0;
+          const width = `${Math.min(100, Math.max(0, Math.round(status.percent)))}%` as const;
+          const last = index === statuses.length - 1;
+          return (
+            <View key={status.id} style={[styles.row, !last && styles.rowDivider]}>
+              <View style={[styles.icon, { backgroundColor: look.tint }]}>
+                <SymbolView name={look.icon} tintColor={look.ink} size={18} />
               </View>
-              <View style={styles.catMain}>
-                <View style={styles.catTitleRow}>
-                  <Text style={styles.catTitle}>{status.name}</Text>
-                  {!editing ? (
-                    <Text style={styles.catPercent}>
-                      {Math.round(status.percent)}%
-                    </Text>
-                  ) : (
+
+              <View style={styles.main}>
+                <View style={styles.line}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {status.name}
+                  </Text>
+                  <View style={styles.lineEnd}>
+                    {editing ? null : (
+                      <Text style={[styles.percent, over && styles.percentBad]}>
+                        {Math.round(status.percent)}%
+                      </Text>
+                    )}
                     <Pressable
                       onPress={() => confirmDelete(status.id, status.name)}
-                      hitSlop={8}>
-                      <Text style={styles.deleteText}>Eliminar</Text>
+                      hitSlop={10}
+                      style={styles.deleteBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Eliminar ${status.name}`}>
+                      <SymbolView
+                        name={{ ios: 'trash', android: 'delete', web: 'delete' }}
+                        tintColor={home.bad}
+                        size={16}
+                      />
                     </Pressable>
-                  )}
+                  </View>
                 </View>
 
                 {editing ? (
@@ -226,36 +260,39 @@ export default function PresupuestoScreen() {
                       keyboardType="decimal-pad"
                       style={styles.input}
                       placeholder="0"
-                      placeholderTextColor={colors.inkFaint}
+                      placeholderTextColor={home.muted}
                     />
                   </View>
                 ) : (
                   <>
-                    <Text style={styles.catAmount}>
-                      {formatMoney(status.spent, settings.currency)} de{' '}
-                      {formatMoney(status.monthlyLimit, settings.currency)}
-                    </Text>
-                    <View style={styles.catBar}>
-                      <BudgetBar
-                        percent={status.percent}
-                        color={meta.color}
-                        height={8}
+                    <View style={styles.line}>
+                      <Text style={styles.amount} numberOfLines={1}>
+                        {formatMoneyShort(status.spent, settings.currency)} de{' '}
+                        {formatMoneyShort(status.monthlyLimit, settings.currency)}
+                      </Text>
+                      <Text
+                        style={[styles.remain, over && styles.remainBad]}
+                        numberOfLines={1}>
+                        {over
+                          ? `Te pasaste ${formatMoneyShort(Math.abs(status.remaining), settings.currency)}`
+                          : `Te quedan ${formatMoneyShort(status.remaining, settings.currency)}`}
+                      </Text>
+                    </View>
+                    <View style={styles.track}>
+                      <View
+                        style={[
+                          styles.fill,
+                          { width, backgroundColor: over ? home.bad : look.bar },
+                        ]}
                       />
                     </View>
-                    <Text style={styles.catRemain}>
-                      Te quedan{' '}
-                      {formatMoney(
-                        Math.max(status.remaining, 0),
-                        settings.currency
-                      )}
-                    </Text>
                   </>
                 )}
               </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
 
       {editing ? (
         <PrimaryButton
@@ -267,7 +304,7 @@ export default function PresupuestoScreen() {
         <PrimaryButton
           label="Ajustar presupuesto"
           variant="secondary"
-          onPress={() => setEditing(true)}
+          onPress={toggleEditing}
         />
       )}
     </Screen>
@@ -276,107 +313,116 @@ export default function PresupuestoScreen() {
 
 const styles = StyleSheet.create({
   editBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: home.line,
+    backgroundColor: home.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   editBtnText: {
-    fontFamily: 'DMSans_700Bold',
-    fontSize: 14,
-    color: colors.ink,
+    fontFamily: homeFonts.semibold,
+    fontSize: 13,
+    color: home.ink,
   },
   periodPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.surface,
+    backgroundColor: home.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: home.line,
     borderRadius: 20,
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    marginBottom: 14,
+    paddingVertical: 8,
+    marginBottom: 12,
   },
   periodChevron: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: homeFonts.medium,
     fontSize: 14,
-    color: '#8A9480',
+    color: home.muted,
   },
   periodText: {
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 12,
-    color: colors.ink,
+    fontFamily: homeFonts.semibold,
+    fontSize: 13,
+    color: home.ink,
   },
-  summaryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#E7F0D8',
-    borderRadius: 18,
-    paddingVertical: 16,
+  summary: {
+    backgroundColor: home.orangeSoft,
+    borderRadius: 20,
+    paddingVertical: 14,
     paddingHorizontal: 16,
     marginBottom: 18,
   },
+  summaryTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   summaryCol: {
     flex: 1,
+    minWidth: 0,
   },
   summaryDivider: {
     width: 1,
-    height: 40,
-    backgroundColor: '#C9D7B8',
-    marginHorizontal: 12,
+    height: 36,
+    backgroundColor: '#F2C9A4',
+    marginHorizontal: 14,
   },
   summaryLabel: {
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: homeFonts.body,
     fontSize: 12,
-    color: '#6F7F5F',
+    color: home.quoteInk,
   },
   summaryValue: {
-    marginTop: 4,
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 22,
-    color: colors.ink,
-    letterSpacing: -0.4,
+    marginTop: 2,
+    fontFamily: homeFonts.number,
+    fontSize: 20,
+    color: home.ink,
+    letterSpacing: -0.3,
+  },
+  summaryFoot: {
+    marginTop: 10,
+    fontFamily: homeFonts.body,
+    fontSize: 12,
+    color: home.quoteInk,
   },
   sectionHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   sectionTitle: {
-    fontFamily: 'Manrope_800ExtraBold',
+    fontFamily: homeFonts.heading,
     fontSize: 18,
-    color: colors.ink,
+    color: home.ink,
   },
   addLink: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: homeFonts.bold,
     fontSize: 13,
-    color: colors.primaryMid,
+    color: home.orangeInk,
   },
   createCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: home.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
+    borderColor: home.line,
+    borderRadius: 20,
     padding: 14,
     marginBottom: 12,
   },
   createTitle: {
-    fontFamily: 'Manrope_800ExtraBold',
+    fontFamily: homeFonts.heading,
     fontSize: 16,
-    color: colors.ink,
+    color: home.ink,
     marginBottom: 8,
   },
   colorLabel: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: homeFonts.semibold,
     fontSize: 12,
-    color: colors.ink,
+    color: home.ink,
     marginBottom: 8,
   },
   colors: {
@@ -392,92 +438,115 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   colorDotActive: {
-    borderColor: colors.ink,
+    borderColor: home.ink,
   },
-  catCard: {
-    backgroundColor: colors.surface,
+  list: {
+    backgroundColor: home.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
+    borderColor: home.line,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    marginBottom: 16,
   },
-  catTop: {
+  row: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
+    paddingVertical: 12,
   },
-  catIcon: {
-    width: 40,
-    height: 40,
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: home.line,
+  },
+  icon: {
+    width: 36,
+    height: 36,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  catDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  catMain: {
+  main: {
     flex: 1,
+    minWidth: 0,
+    gap: 5,
   },
-  catTitleRow: {
+  line: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
   },
-  catTitle: {
-    fontFamily: 'DMSans_700Bold',
+  name: {
+    flexShrink: 1,
+    fontFamily: homeFonts.semibold,
     fontSize: 14,
-    color: colors.ink,
+    color: home.ink,
   },
-  catPercent: {
-    fontFamily: 'DMSans_600SemiBold',
+  percent: {
+    fontFamily: homeFonts.numberBold,
     fontSize: 12,
-    color: colors.inkMuted,
+    color: home.muted,
   },
-  deleteText: {
-    fontFamily: 'DMSans_600SemiBold',
+  percentBad: {
+    color: home.bad,
+  },
+  amount: {
+    flexShrink: 1,
+    fontFamily: homeFonts.body,
     fontSize: 12,
-    color: colors.danger,
+    color: home.muted,
   },
-  catAmount: {
-    marginTop: 2,
-    fontFamily: 'DMSans_400Regular',
+  remain: {
+    fontFamily: homeFonts.semibold,
     fontSize: 12,
-    color: '#8B9382',
+    color: home.ink,
   },
-  catBar: {
-    marginTop: 10,
+  remainBad: {
+    color: home.bad,
   },
-  catRemain: {
-    marginTop: 8,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 11,
-    color: '#8B9382',
+  track: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: home.track,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  lineEnd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  deleteBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: home.badSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   editRow: {
-    marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   editPrefix: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: homeFonts.semibold,
     fontSize: 13,
-    color: colors.inkMuted,
+    color: home.muted,
   },
   input: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#DFE5D8',
-    backgroundColor: '#FCFDF9',
+    borderColor: home.line,
+    backgroundColor: home.bg,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 16,
-    color: colors.ink,
+    paddingVertical: 8,
+    fontFamily: homeFonts.body,
+    fontSize: 15,
+    color: home.ink,
   },
 });
