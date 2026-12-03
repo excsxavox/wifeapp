@@ -15,6 +15,7 @@ import { ProfileAvatar } from '@/src/components/ProfileAvatar';
 import { Screen } from '@/src/components/Screen';
 import { useBudget } from '@/src/context/BudgetContext';
 import { setSetting } from '@/src/db/queries';
+import { ensureNotificationPermissions } from '@/src/domain/notifications';
 import { clearAuthSession } from '@/src/domain/auth';
 import { alertWarning, confirmAction, showAlert, toastSuccess } from '@/src/domain/feedback';
 import { setEmergencyPin } from '@/src/domain/pin';
@@ -134,6 +135,53 @@ export default function AjustesScreen() {
           placeholder="••••"
         />
         <PrimaryButton label="Guardar código" onPress={savePin} />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Cada cuánto te escribe</Text>
+        <Text style={styles.cardBody}>
+          Al abrir una app vigilada espera este tiempo antes de volver a
+          aparecer. Cada aplicación lleva su propio reloj.
+        </Text>
+        <View style={styles.cadenceRow}>
+          {(
+            [
+              { minutes: 0, label: 'Cada vez' },
+              { minutes: 30, label: '30 min' },
+              { minutes: 120, label: '2 horas' },
+              { minutes: 1440, label: 'Una al día' },
+            ] as const
+          ).map((option) => {
+            const active = settings.promptCooldownMinutes === option.minutes;
+            return (
+              <Pressable
+                key={option.minutes}
+                onPress={async () => {
+                  await setSetting('promptCooldownMinutes', String(option.minutes));
+                  await reloadSettings();
+                  toastSuccess(
+                    option.minutes === 0
+                      ? 'Te escribe cada vez que abras una app.'
+                      : `Espera ${option.label.toLowerCase()} en cada app.`
+                  );
+                }}
+                style={[styles.cadenceChip, active && styles.cadenceChipActive]}>
+                <Text style={[styles.cadenceText, active && styles.cadenceTextActive]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <PrimaryButton
+          label="Permitir avisos en la barra"
+          variant="ghost"
+          onPress={async () => {
+            const ok = await ensureNotificationPermissions();
+            if (ok) toastSuccess('Los mensajes también quedan arriba, en notificaciones.');
+            else alertWarning('Sin permiso', 'Actívalo en los ajustes del teléfono si quieres verlos en la barra.');
+          }}
+        />
       </View>
 
       <View style={styles.card}>
@@ -266,5 +314,32 @@ const styles = StyleSheet.create({
   chevron: {
     fontSize: 22,
     color: colors.inkFaint,
+  },
+  cadenceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  cadenceChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: colors.bg,
+  },
+  cadenceChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  cadenceText: {
+    fontFamily: 'DMSans_500Medium',
+    color: colors.ink,
+    fontSize: 13,
+  },
+  cadenceTextActive: {
+    fontFamily: 'DMSans_700Bold',
+    color: colors.accent,
   },
 });

@@ -168,6 +168,12 @@ export async function getSettings(): Promise<AppSettings> {
     kdaLastSettledPeriod: map.kdaLastSettledPeriod
       ? map.kdaLastSettledPeriod
       : null,
+    monthlyIncome: Number(map.monthlyIncome ?? 0) || 0,
+    dailyBudget: Number(map.dailyBudget ?? 0) || 0,
+    promptCooldownMinutes:
+      map.promptCooldownMinutes == null || map.promptCooldownMinutes === ''
+        ? 30
+        : Math.max(0, Number(map.promptCooldownMinutes) || 0),
   };
 }
 

@@ -117,6 +117,7 @@ class AppGateModule : Module() {
 
     AsyncFunction("removePendingExpense") { id: String ->
       GateStore.removePendingExpense(context, id)
+      CompanionNotifier.sync(context)
     }
 
     AsyncFunction("getLastDetectedPackage") {

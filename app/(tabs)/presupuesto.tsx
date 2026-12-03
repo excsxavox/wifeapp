@@ -6,10 +6,23 @@ import { Field } from '@/src/components/Field';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { Screen } from '@/src/components/Screen';
 import { useBudget } from '@/src/context/BudgetContext';
+import { setSetting } from '@/src/db/queries';
 import { confirmAction, showAlert, toastSuccess } from '@/src/domain/feedback';
+import { getPeriodEnd, getPeriodStart } from '@/src/domain/month';
 import { formatMoney, formatMoneyShort, parseAmount } from '@/src/domain/money';
+import { capDailyAllowance, computeMonthPace, spentSince } from '@/src/domain/today';
 import { categoryPalette } from '@/src/theme/colors';
 import { categoryLook, home, homeFonts } from '@/src/theme/home';
+
+function parseMoneyOrZero(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return 0;
+  const normalized = trimmed.replace(',', '.').replace(/[^\d.]/g, '');
+  if (!normalized) return null;
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Math.round(value * 100) / 100;
+}
 
 export default function PresupuestoScreen() {
   const {
@@ -21,6 +34,9 @@ export default function PresupuestoScreen() {
     settings,
     totalBudget,
     totalSpent,
+    expenses,
+    reloadSettings,
+    refresh,
   } = useBudget();
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -29,6 +45,8 @@ export default function PresupuestoScreen() {
   const [newLimit, setNewLimit] = useState('100');
   const [newColor, setNewColor] = useState<string>(categoryPalette[4]);
   const [busy, setBusy] = useState(false);
+  const [incomeDraft, setIncomeDraft] = useState('');
+  const [dailyDraft, setDailyDraft] = useState('');
 
   const toggleEditing = () => {
     if (!editing) {
@@ -37,10 +55,21 @@ export default function PresupuestoScreen() {
         next[category.id] = String(category.monthlyLimit);
       }
       setDrafts(next);
+      setIncomeDraft(settings.monthlyIncome ? String(settings.monthlyIncome) : '');
+      setDailyDraft(settings.dailyBudget ? String(settings.dailyBudget) : '');
     }
     setEditing((value) => !value);
   };
 
+  const now = new Date();
+  const periodStart = getPeriodStart(now, settings.monthlyResetDay);
+  const periodEnd = getPeriodEnd(periodStart, settings.monthlyResetDay);
+  const pace = computeMonthPace({ totalBudget, totalSpent, periodStart, periodEnd, now });
+  const spentToday = spentSince(
+    expenses,
+    new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  );
+  const todayLeft = capDailyAllowance(pace, settings.dailyBudget, spentToday);
   const available = totalBudget - totalSpent;
   const spentPercent =
     totalBudget > 0 ? Math.min(100, (totalSpent / totalBudget) * 100) : 0;
@@ -53,6 +82,16 @@ export default function PresupuestoScreen() {
   }, []);
 
   const saveAll = async () => {
+    const income = parseMoneyOrZero(incomeDraft);
+    const daily = parseMoneyOrZero(dailyDraft);
+    if (income == null) {
+      showAlert('Ingreso inválido', 'Escribe tu ingreso del mes, o 0 si aún no lo tienes.');
+      return;
+    }
+    if (daily == null) {
+      showAlert('Día inválido', 'Escribe cuánto puedes gastar hoy, o 0 para calcularlo del mes.');
+      return;
+    }
     setBusy(true);
     try {
       for (const category of categories) {
@@ -63,6 +102,10 @@ export default function PresupuestoScreen() {
         }
         await updateLimit(category.id, amount ?? 0);
       }
+      await setSetting('monthlyIncome', String(income));
+      await setSetting('dailyBudget', String(daily));
+      await reloadSettings();
+      await refresh();
       setEditing(false);
       showAlert('Listo', 'Presupuesto actualizado.');
     } finally {
@@ -165,6 +208,33 @@ export default function PresupuestoScreen() {
           Gastado {formatMoneyShort(totalSpent, settings.currency)} de{' '}
           {formatMoneyShort(totalBudget, settings.currency)}
         </Text>
+        {editing ? (
+          <View style={styles.planEdit}>
+            <Text style={styles.summaryLabel}>Ingreso del mes</Text>
+            <TextInput
+              value={incomeDraft}
+              onChangeText={setIncomeDraft}
+              keyboardType="decimal-pad"
+              style={styles.planInput}
+              placeholder="0"
+              placeholderTextColor={home.muted}
+            />
+            <Text style={styles.summaryLabel}>Tope de hoy</Text>
+            <TextInput
+              value={dailyDraft}
+              onChangeText={setDailyDraft}
+              keyboardType="decimal-pad"
+              style={styles.planInput}
+              placeholder="0 = calcular del mes"
+              placeholderTextColor={home.muted}
+            />
+          </View>
+        ) : (
+          <Text style={styles.summaryFoot}>
+            Entran {formatMoneyShort(settings.monthlyIncome, settings.currency)} al mes
+            {' · '}hoy te quedan {formatMoneyShort(todayLeft, settings.currency)}
+          </Text>
+        )}
       </View>
 
       <View style={styles.sectionHeading}>
@@ -389,6 +459,17 @@ const styles = StyleSheet.create({
     fontFamily: homeFonts.body,
     fontSize: 12,
     color: home.quoteInk,
+  },
+  planEdit: { marginTop: 12, gap: 6 },
+  planInput: {
+    borderWidth: 1,
+    borderColor: home.line,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontFamily: homeFonts.body,
+    color: home.ink,
+    backgroundColor: home.surface,
   },
   sectionHeading: {
     flexDirection: 'row',

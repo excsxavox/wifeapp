@@ -253,6 +253,33 @@ export async function getDatabase() {
           );
         }
 
+        const income = await db.getFirstAsync<{ value: string }>(
+          `SELECT value FROM settings WHERE key = 'monthlyIncome'`
+        );
+        if (!income) {
+          await db.runAsync(
+            `INSERT INTO settings (key, value) VALUES ('monthlyIncome', '0')`
+          );
+        }
+
+        const dailyBudget = await db.getFirstAsync<{ value: string }>(
+          `SELECT value FROM settings WHERE key = 'dailyBudget'`
+        );
+        if (!dailyBudget) {
+          await db.runAsync(
+            `INSERT INTO settings (key, value) VALUES ('dailyBudget', '0')`
+          );
+        }
+
+        const cooldown = await db.getFirstAsync<{ value: string }>(
+          `SELECT value FROM settings WHERE key = 'promptCooldownMinutes'`
+        );
+        if (!cooldown) {
+          await db.runAsync(
+            `INSERT INTO settings (key, value) VALUES ('promptCooldownMinutes', '30')`
+          );
+        }
+
         return db;
       } catch (error) {
         dbPromise = null;

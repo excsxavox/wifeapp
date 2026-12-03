@@ -21,7 +21,7 @@ import type {
 import { buildCategoryStatus, wouldExceedBudget } from '@/src/domain/budget';
 import type { RankState } from '@/src/domain/kda';
 import { formatPeriodLabel, getPeriodEnd, getPeriodStart } from '@/src/domain/month';
-import { notifyBudgetThresholds } from '@/src/domain/notifications';
+import { ensureNotificationPermissions, notifyBudgetThresholds } from '@/src/domain/notifications';
 import { isPinSet } from '@/src/domain/pin';
 import { AppState } from 'react-native';
 
@@ -127,6 +127,9 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     kdaTier: 'Hierro',
     kdaProgressMonths: 0,
     kdaLastSettledPeriod: null,
+    monthlyIncome: 0,
+    dailyBudget: 0,
+    promptCooldownMinutes: 30,
   });
   const [rank, setRank] = useState<RankState>({
     tier: 'Hierro',
@@ -420,6 +423,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       role: settings.companionRole,
       currency: settings.currency,
       reminderMinutes: 20,
+      promptCooldownMinutes: settings.promptCooldownMinutes,
       apps: watchedApps
         .filter((a) => a.enabled)
         .map((a) => ({
@@ -438,7 +442,12 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       avatarPhotoUri:
         settings.avatarSource === 'photo' ? settings.avatarPhotoUri : '',
     }).catch((error) => console.warn('Overlay config sync skipped', error));
-  }, [ready, settings.companionRole, settings.currency, settings.avatarSource, settings.avatarPhotoUri, watchedApps, statuses]);
+  }, [ready, settings.companionRole, settings.currency, settings.avatarSource, settings.avatarPhotoUri, settings.promptCooldownMinutes, watchedApps, statuses]);
+
+  useEffect(() => {
+    if (!ready || !settings.setupComplete) return;
+    ensureNotificationPermissions().catch(() => undefined);
+  }, [ready, settings.setupComplete]);
 
   const primaryGoal = savingsGoals[0] ?? null;
 

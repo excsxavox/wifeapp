@@ -27,15 +27,18 @@ import {
 } from '@/src/domain/appCatalog';
 import { setEmergencyPin } from '@/src/domain/pin';
 import { AvatarFace } from '@/src/components/AvatarFace';
+import { OnboardingChat, type OnboardingPlan } from '@/src/components/OnboardingChat';
+import { ensureNotificationPermissions } from '@/src/domain/notifications';
 import { colors } from '@/src/theme/colors';
 import type { AvatarVariant } from '@/src/theme/companions';
 
-type Step = 'welcome' | 'companion' | 'permissions' | 'classify' | 'pin';
+type Step = 'welcome' | 'companion' | 'chat' | 'permissions' | 'classify' | 'pin';
 
 type SelectableApp = InstalledApp & { suggestedKind: AppKind };
 
 const STEPS_ANDROID = [
-  'Elegir esposo o esposa',
+  'Elegir quién te acompaña',
+  'Contarle ingresos, el día y cada cuánto escribe',
   'Activar Accesibilidad (obligatorio)',
   'Elegir apps a vigilar (obligatorio)',
   'Código de emergencia (opcional)',
@@ -43,7 +46,7 @@ const STEPS_ANDROID = [
 
 export default function OnboardingScreen() {
   const router = useRouter();
-  const { categories, saveClassifiedApps, completeSetup, ready, reloadSettings } =
+  const { categories, saveClassifiedApps, completeSetup, ready, reloadSettings, settings, updateLimit } =
     useBudget();
   const [step, setStep] = useState<Step>('welcome');
   const [companionRole, setCompanionRole] = useState<CompanionRole>('esposa');
@@ -174,6 +177,30 @@ export default function OnboardingScreen() {
     setSelected((prev) => ({ ...prev, [pkg]: kind }));
   };
 
+  const saveChatPlan = async (plan: OnboardingPlan) => {
+    setBusy(true);
+    try {
+      await setSetting('monthlyIncome', String(plan.monthlyIncome));
+      await setSetting('dailyBudget', String(plan.dailyBudget));
+      await setSetting('promptCooldownMinutes', String(plan.promptCooldownMinutes));
+      for (const [id, limit] of Object.entries(plan.limits)) {
+        await updateLimit(Number(id), limit);
+      }
+      await reloadSettings();
+      await ensureNotificationPermissions();
+      setStep(needsAndroidGate ? 'permissions' : 'classify');
+      return true;
+    } catch (error) {
+      showAlert(
+        'No pude guardar',
+        error instanceof Error ? error.message : 'Intenta enviar de nuevo.'
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const goToClassify = async () => {
     await refreshPerms();
     if (needsAndroidGate && !perms.accessibilityEnabled) {
@@ -258,6 +285,21 @@ export default function OnboardingScreen() {
     );
   }
 
+  if (step === 'chat') {
+    return (
+      <OnboardingChat
+        role={companionRole}
+        variant={avatarStyle}
+        categories={categories}
+        currency={settings.currency}
+        resetDay={settings.monthlyResetDay}
+        busy={busy}
+        onBack={() => setStep('companion')}
+        onDone={saveChatPlan}
+      />
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -268,8 +310,8 @@ export default function OnboardingScreen() {
           <View>
             <Text style={styles.title}>Vamos a activar el portero</Text>
             <Text style={styles.body}>
-              En 3 pasos cortos. Sin esto, al abrir el banco u otras apps no
-              aparecerá la pregunta de “¿qué vas a hacer?”.
+              Primero eliges quién te acompaña. Después conversan de tu mes,
+              de lo que puedes gastar al día y de cada cuánto te escribe.
             </Text>
             {STEPS_ANDROID.map((label, index) => (
               <View key={label} style={styles.stepRow}>
@@ -354,7 +396,7 @@ export default function OnboardingScreen() {
                   companionRole === 'esposa' ? 'esposo' : 'esposa'
                 );
                 await reloadSettings();
-                setStep(needsAndroidGate ? 'permissions' : 'classify');
+                setStep('chat');
               }}
               style={{ marginTop: 8 }}
             />

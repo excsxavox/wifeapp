@@ -82,7 +82,7 @@ class GateAccessibilityService : AccessibilityService() {
 
       val bubble = overlay
       if (bubble != null && SystemClock.uptimeMillis() < bubble.ignoreEventsUntil) return
-      if (isTransient(packageName) || isKeyboard(packageName)) return
+      if (isTransient(packageName) || isKeyboard(packageName) || isRecentsOrLauncher(packageName, event.className?.toString())) return
 
       val previous = queuedPackage
       queuedPackage = packageName
@@ -136,8 +136,9 @@ class GateAccessibilityService : AccessibilityService() {
       GateStore.clearSession(this)
       return
     }
+    val quiet = session["quiet"] as? Boolean ?: false
     val pendingId = GateStore.moveSessionToPending(this) ?: return
-    if (showBubble) {
+    if (showBubble && !quiet) {
       bubble.showSettle(pendingId, isReminder = false)
       GateStore.setLastReminderAt(this, System.currentTimeMillis())
     }
@@ -149,6 +150,7 @@ class GateAccessibilityService : AccessibilityService() {
     if (recent != null) {
       val id = recent.optString("id")
       GateStore.removePendingExpense(this, id)
+      CompanionNotifier.sync(this)
       bubble.hideSettleFor(id)
       GateStore.startSession(
         this,
@@ -157,6 +159,21 @@ class GateAccessibilityService : AccessibilityService() {
         recent.optString("reason", ""),
         browseOnly = false,
         startedAt = recent.optLong("startedAt", System.currentTimeMillis())
+      )
+      return
+    }
+
+    if (
+      config.promptCooldownMinutes > 0 &&
+      GateStore.isInPromptCooldown(this, packageName, config.promptCooldownMinutes)
+    ) {
+      GateStore.startSession(
+        this,
+        packageName,
+        config.defaultCategoryFor(packageName),
+        "",
+        browseOnly = false,
+        quiet = true
       )
       return
     }
@@ -175,6 +192,8 @@ class GateAccessibilityService : AccessibilityService() {
     if (bubble.isShowing) return
     val item = GateStore.oldestOpenPending(this) ?: return
     val config = GateStore.getOverlayConfig(this)
+    val packageName = item.optString("packageName")
+    if (GateStore.isInPromptCooldown(this, packageName, config.promptCooldownMinutes)) return
     val now = System.currentTimeMillis()
     val interval = config.reminderMinutes * 60_000L
     if (now - GateStore.getLastReminderAt(this) < interval) return
@@ -196,7 +215,30 @@ class GateAccessibilityService : AccessibilityService() {
     return imePackages.contains(packageName)
   }
 
-  /** Shades, permission dialogs and the keyboard. The launcher is NOT here. */
+  /**
+   * Recents and the launcher change the foreground window without the user
+   * leaving the visit. Showing the bubble there feels like it opened alone.
+   */
+  private fun isRecentsOrLauncher(packageName: String, className: String?): Boolean {
+    val cls = className?.lowercase().orEmpty()
+    if (
+      cls.contains("recents") ||
+      cls.contains("recenttask") ||
+      cls.contains("overviewactivity") ||
+      cls.endsWith("launcher") ||
+      cls.contains(".launcher")
+    ) {
+      return true
+    }
+    val pkg = packageName.lowercase()
+    if (pkg.contains("launcher")) return true
+    return pkg == "com.miui.home" ||
+      pkg == "com.huawei.android.launcher" ||
+      pkg == "com.oppo.launcher" ||
+      pkg == "com.nothing.launcher"
+  }
+
+  /** Shades, permission dialogs and the keyboard. The launcher is handled apart. */
   private fun isTransient(packageName: String): Boolean {
     return packageName == "android" ||
       packageName == "com.android.systemui" ||

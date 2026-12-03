@@ -60,3 +60,25 @@ export function computeMonthPace({
     state,
   };
 }
+
+/** Lo que queda del tope del día, sin pasar lo que aún cabe en el mes. */
+export function capDailyAllowance(
+  pace: MonthPace,
+  dailyBudget: number,
+  spentToday: number
+): number {
+  if (!(dailyBudget > 0)) return pace.dailyAllowance;
+  const leftToday = Math.max(0, dailyBudget - Math.max(0, spentToday));
+  return Math.min(pace.dailyAllowance, leftToday);
+}
+
+export function spentSince(
+  expenses: { amount: number; createdAt: string }[],
+  since: Date
+): number {
+  const from = since.getTime();
+  return expenses.reduce((sum, expense) => {
+    const at = new Date(expense.createdAt).getTime();
+    return at >= from ? sum + expense.amount : sum;
+  }, 0);
+}

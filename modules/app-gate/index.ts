@@ -172,6 +172,8 @@ export type OverlayConfig = {
   role: 'esposa' | 'esposo';
   currency: string;
   reminderMinutes: number;
+  /** 0 = preguntar en cada entrada. Si no, minutos de silencio por app. */
+  promptCooldownMinutes: number;
   avatarSource: 'pixel' | 'adult' | 'disney' | 'photo';
   avatarPhotoUri: string;
   apps: { packageName: string; label: string; categoryId: number }[];

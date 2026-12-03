@@ -30,7 +30,8 @@
         "SYSTEM_ALERT_WINDOW",
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
-        "QUERY_ALL_PACKAGES"
+        "QUERY_ALL_PACKAGES",
+        "POST_NOTIFICATIONS"
       ],
       "intentFilters": [
         {

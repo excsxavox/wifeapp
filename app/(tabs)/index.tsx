@@ -29,7 +29,7 @@ import type { Category } from '@/src/db/types';
 import { computeKdaMetrics } from '@/src/domain/kda';
 import { formatMoneyShort } from '@/src/domain/money';
 import { getPeriodEnd, getPeriodStart } from '@/src/domain/month';
-import { computeMonthPace } from '@/src/domain/today';
+import { capDailyAllowance, computeMonthPace, spentSince } from '@/src/domain/today';
 import { colors } from '@/src/theme/colors';
 import { companionPhotoUri, moodFromRatio, worstSpentRatio } from '@/src/theme/companions';
 import { categoryLook, home, homeFonts } from '@/src/theme/home';
@@ -122,7 +122,15 @@ export default function ResumenScreen() {
   const now = new Date();
   const periodStart = getPeriodStart(now, settings.monthlyResetDay);
   const periodEnd = getPeriodEnd(periodStart, settings.monthlyResetDay);
-  const pace = computeMonthPace({ totalBudget, totalSpent, periodStart, periodEnd, now });
+  const paceBase = computeMonthPace({ totalBudget, totalSpent, periodStart, periodEnd, now });
+  const spentToday = spentSince(
+    expenses,
+    new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  );
+  const pace = {
+    ...paceBase,
+    dailyAllowance: capDailyAllowance(paceBase, settings.dailyBudget, spentToday),
+  };
 
   const role = settings.companionRole ?? 'esposa';
   const photoUri = companionPhotoUri(settings.avatarSource, settings.avatarPhotoUri);

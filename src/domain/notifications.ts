@@ -4,9 +4,18 @@ import type { CategoryBudgetStatus } from '@/src/db/types';
 import { formatMoney } from '@/src/domain/money';
 import { toastInfo, toastWarning } from '@/src/domain/feedback';
 
-/** Las alertas de presupuesto van in-app (Notiflix), sin notificaciones del sistema. */
+/** Pide el permiso para que el aviso de la pareja quede en la barra del sistema. */
 export async function ensureNotificationPermissions(): Promise<boolean> {
-  return true;
+  if (Platform.OS === 'web') return false;
+  try {
+    const Notifications = await import('expo-notifications');
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted || current.status === 'granted') return true;
+    const next = await Notifications.requestPermissionsAsync();
+    return Boolean(next.granted || next.status === 'granted');
+  } catch {
+    return false;
+  }
 }
 
 export async function notifyBudgetThresholds(
