@@ -58,6 +58,12 @@ export type AppSettings = {
   kdaProgressMonths: number;
   /** ISO del inicio/fin del último periodo liquidado. */
   kdaLastSettledPeriod: string | null;
+  /** Ingreso mensual que contó en el alta. 0 = aún no lo dijo. */
+  monthlyIncome: number;
+  /** Tope que puede gastar en un día. 0 = se calcula del mes. */
+  dailyBudget: number;
+  /** Minutos de silencio por app antes de volver a escribir. 0 = cada vez. */
+  promptCooldownMinutes: number;
 };
 
 export type CategoryBudgetStatus = Category & {

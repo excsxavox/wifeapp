@@ -23,6 +23,7 @@ object GateStore {
   private const val KEY_SESSION_ACTIVE = "session_active"
   private const val KEY_SESSION_NEEDS_SETTLE = "session_needs_settle"
   private const val KEY_SESSION_STARTED_AT = "session_started_at"
+  private const val KEY_SESSION_QUIET = "session_quiet"
 
   /** JSON synced from JS: companion role, currency, app labels, categories. */
   private const val KEY_OVERLAY_CONFIG = "overlay_config"
@@ -30,6 +31,8 @@ object GateStore {
   /** JSON array of expenses the user still has to confirm / that JS must import. */
   private const val KEY_PENDING_EXPENSES = "pending_expenses"
   private const val KEY_LAST_REMINDER_AT = "last_reminder_at"
+  /** JSON object: package name -> epoch ms of the last bubble for that app. */
+  private const val KEY_PROMPT_AT = "prompt_at_by_package"
 
   const val MODE_INTENT = "intent"
   const val MODE_SETTLE = "settle"
@@ -116,7 +119,8 @@ object GateStore {
     categoryId: Int,
     reason: String,
     browseOnly: Boolean,
-    startedAt: Long = System.currentTimeMillis()
+    startedAt: Long = System.currentTimeMillis(),
+    quiet: Boolean = false
   ) {
     prefs(context).edit()
       .putString(KEY_SESSION_PACKAGE, packageName)
@@ -126,6 +130,7 @@ object GateStore {
       .putBoolean(KEY_SESSION_ACTIVE, true)
       .putBoolean(KEY_SESSION_NEEDS_SETTLE, false)
       .putLong(KEY_SESSION_STARTED_AT, startedAt)
+      .putBoolean(KEY_SESSION_QUIET, quiet)
       .remove(KEY_PENDING)
       .remove(KEY_PENDING_MODE)
       .apply()
@@ -148,7 +153,8 @@ object GateStore {
       "reason" to (prefs.getString(KEY_SESSION_REASON, "") ?: ""),
       "browseOnly" to prefs.getBoolean(KEY_SESSION_BROWSE_ONLY, false),
       "needsSettle" to prefs.getBoolean(KEY_SESSION_NEEDS_SETTLE, false),
-      "startedAt" to prefs.getLong(KEY_SESSION_STARTED_AT, 0L)
+      "startedAt" to prefs.getLong(KEY_SESSION_STARTED_AT, 0L),
+      "quiet" to prefs.getBoolean(KEY_SESSION_QUIET, false)
     )
   }
 
@@ -167,6 +173,7 @@ object GateStore {
       .remove(KEY_SESSION_ACTIVE)
       .remove(KEY_SESSION_NEEDS_SETTLE)
       .remove(KEY_SESSION_STARTED_AT)
+      .remove(KEY_SESSION_QUIET)
       .remove(KEY_GRACE_PACKAGE)
       .remove(KEY_GRACE_UNTIL)
       .apply()
@@ -312,6 +319,30 @@ object GateStore {
       .maxByOrNull { it.optLong("endedAt") }
   }
 
+  fun markPrompt(context: Context, packageName: String) {
+    if (packageName.isBlank()) return
+    val obj = readPromptMap(context)
+    obj.put(packageName, System.currentTimeMillis())
+    prefs(context).edit().putString(KEY_PROMPT_AT, obj.toString()).apply()
+  }
+
+  /** True while this app should stay quiet. minutes <= 0 means "every time". */
+  fun isInPromptCooldown(context: Context, packageName: String, minutes: Int): Boolean {
+    if (minutes <= 0 || packageName.isBlank()) return false
+    val at = readPromptMap(context).optLong(packageName, 0L)
+    if (at <= 0L) return false
+    return System.currentTimeMillis() - at < minutes * 60_000L
+  }
+
+  private fun readPromptMap(context: Context): JSONObject {
+    val raw = prefs(context).getString(KEY_PROMPT_AT, null) ?: return JSONObject()
+    return try {
+      JSONObject(raw)
+    } catch (_: Exception) {
+      JSONObject()
+    }
+  }
+
   fun getLastReminderAt(context: Context): Long {
     return prefs(context).getLong(KEY_LAST_REMINDER_AT, 0L)
   }
@@ -336,7 +367,8 @@ data class OverlayConfig(
   val categories: List<OverlayCategory>,
   val reminderMinutes: Int,
   val avatarSource: String = "pixel",
-  val avatarPhotoUri: String = ""
+  val avatarPhotoUri: String = "",
+  val promptCooldownMinutes: Int = 30
 ) {
   fun labelFor(packageName: String): String = apps[packageName]?.first ?: packageName
 
@@ -401,7 +433,8 @@ data class OverlayConfig(
             "disney" -> "disney"
             else -> "pixel"
           },
-          avatarPhotoUri = json.optString("avatarPhotoUri", "")
+          avatarPhotoUri = json.optString("avatarPhotoUri", ""),
+          promptCooldownMinutes = json.optInt("promptCooldownMinutes", 30).coerceAtLeast(0)
         )
       } catch (_: Exception) {
         empty

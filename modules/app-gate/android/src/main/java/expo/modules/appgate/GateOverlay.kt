@@ -141,6 +141,11 @@ class GateOverlay(private val service: AccessibilityService) {
     expanded = true
     render()
     scheduleCollapse(12_000L)
+    val config = GateStore.getOverlayConfig(service)
+    GateStore.markPrompt(service, packageName)
+    val (line, _) = copy(config.role, config.labelFor(packageName), null)
+    val title = if (config.role == "esposo") "Tu esposo" else "Tu esposa"
+    CompanionNotifier.show(service, title, line)
   }
 
   /** Left a watched app (or periodic reminder): ask amount + what it was. */
@@ -155,6 +160,12 @@ class GateOverlay(private val service: AccessibilityService) {
     expanded = true
     render()
     scheduleCollapse(30_000L)
+    val config = GateStore.getOverlayConfig(service)
+    val pkg = targetPackage ?: ""
+    GateStore.markPrompt(service, pkg)
+    val (line, _) = copy(config.role, config.labelFor(pkg), item)
+    val title = if (config.role == "esposo") "Tu esposo" else "Tu esposa"
+    CompanionNotifier.show(service, title, line)
   }
 
   fun hideIntentFor(packageName: String) {
@@ -333,11 +344,16 @@ class GateOverlay(private val service: AccessibilityService) {
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         background = oval(COLOR_DANGER, Color.WHITE, dp(2))
+        elevation = dp(18).toFloat()
+        translationZ = dp(18).toFloat()
+        translationX = dp(2).toFloat()
+        translationY = -dp(2).toFloat()
       }
       container.addView(
         badge,
         FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP or Gravity.END)
       )
+      badge.bringToFront()
     } else {
       val hint = TextView(service).apply {
         text = "?"
@@ -346,11 +362,16 @@ class GateOverlay(private val service: AccessibilityService) {
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         background = oval(COLOR_PRIMARY, Color.WHITE, dp(2))
+        elevation = dp(18).toFloat()
+        translationZ = dp(18).toFloat()
+        translationX = dp(2).toFloat()
+        translationY = -dp(2).toFloat()
       }
       container.addView(
         hint,
         FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP or Gravity.END)
       )
+      hint.bringToFront()
     }
 
     val params = baseParams(full, watchOutside = false).apply {
@@ -358,7 +379,7 @@ class GateOverlay(private val service: AccessibilityService) {
       x = edgeX(full)
       y = avatarY
     }
-    enableDrag(container, container, params, full) { expand() }
+    enableDrag(container, container, params, full, onTap = { expand() }, onFlingAway = { hide() })
     return container to params
   }
 
@@ -381,6 +402,39 @@ class GateOverlay(private val service: AccessibilityService) {
     ensureAnchor()
 
     val root = object : FrameLayout(service) {
+      private var downX = 0f
+      private var downY = 0f
+      private var swiping = false
+
+      override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (isFocusable()) return false
+        when (ev.actionMasked) {
+          MotionEvent.ACTION_DOWN -> {
+            downX = ev.rawX
+            downY = ev.rawY
+            swiping = false
+          }
+          MotionEvent.ACTION_MOVE -> {
+            val dy = ev.rawY - downY
+            val dx = ev.rawX - downX
+            if (dy > dp(36) && dy > abs(dx) * 1.3f) {
+              swiping = true
+              return true
+            }
+          }
+        }
+        return false
+      }
+
+      override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+          val dy = event.rawY - downY
+          if (swiping && dy > dp(64)) collapse()
+          swiping = false
+        }
+        return true
+      }
+
       override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
           if (event.action == KeyEvent.ACTION_UP) collapse()
@@ -494,7 +548,7 @@ class GateOverlay(private val service: AccessibilityService) {
       softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN or
         WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
     }
-    enableDrag(avatar, root, params, windowW) { collapse() }
+    enableDrag(avatar, root, params, windowW, onTap = { collapse() }, onSwipeDown = { collapse() })
     root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
       override fun onGlobalLayout() {
         root.viewTreeObserver.removeOnGlobalLayoutListener(this)
@@ -620,7 +674,9 @@ class GateOverlay(private val service: AccessibilityService) {
     if (session != null && session["packageName"] == targetPackage) {
       GateStore.updateSessionIntent(service, selectedCategory, browseOnly)
     }
-    if (!browseOnly) {
+    if (browseOnly) {
+      CompanionNotifier.cancel(service)
+    } else {
       toast("Va. Te pregunto el monto cuando salgas.")
     }
     hide()
@@ -648,6 +704,7 @@ class GateOverlay(private val service: AccessibilityService) {
 
   private fun settleNothing() {
     pendingId?.let { GateStore.removePendingExpense(service, it) }
+    CompanionNotifier.sync(service)
     toast("Perfecto, nada que anotar.")
     hide()
     showNextPendingIfAny()
@@ -670,6 +727,7 @@ class GateOverlay(private val service: AccessibilityService) {
     } else {
       toast("¡Anotado! Gracias por contarme.")
     }
+    CompanionNotifier.sync(service)
     hide()
     showNextPendingIfAny()
   }
@@ -991,7 +1049,9 @@ class GateOverlay(private val service: AccessibilityService) {
     root: View,
     params: WindowManager.LayoutParams,
     windowWidth: Int,
-    onTap: () -> Unit
+    onTap: () -> Unit,
+    onSwipeDown: (() -> Unit)? = null,
+    onFlingAway: (() -> Unit)? = null
   ) {
     var downX = 0f
     var downY = 0f
@@ -1026,17 +1086,29 @@ class GateOverlay(private val service: AccessibilityService) {
           true
         }
         MotionEvent.ACTION_UP -> {
-          if (dragging) {
-            v.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
-            val screenW = service.resources.displayMetrics.widthPixels
-            val screenH = service.resources.displayMetrics.heightPixels
-            sideRight = params.x + windowWidth / 2f >= screenW / 2f
-            val maxY = (screenH - dp(80)).coerceAtLeast(dp(24))
-            params.y = params.y.coerceIn(dp(24), maxY)
-            avatarY = params.y
-            snap(root, params, windowWidth)
-          } else {
+          v.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
+          if (!dragging) {
             onTap()
+          } else {
+            val dx = event.rawX - downX
+            val dy = event.rawY - downY
+            val screenW = service.resources.displayMetrics.widthPixels
+            val center = params.x + windowWidth / 2f
+            val flungOff = abs(dx) > dp(100) && (
+              (center > screenW / 2f && dx > 0) || (center <= screenW / 2f && dx < 0)
+            )
+            if (onSwipeDown != null && dy > dp(72) && dy > abs(dx)) {
+              onSwipeDown()
+            } else if (onFlingAway != null && flungOff) {
+              onFlingAway()
+            } else {
+              val screenH = service.resources.displayMetrics.heightPixels
+              sideRight = center >= screenW / 2f
+              val maxY = (screenH - dp(80)).coerceAtLeast(dp(24))
+              params.y = params.y.coerceIn(dp(24), maxY)
+              avatarY = params.y
+              snap(root, params, windowWidth)
+            }
           }
           true
         }
