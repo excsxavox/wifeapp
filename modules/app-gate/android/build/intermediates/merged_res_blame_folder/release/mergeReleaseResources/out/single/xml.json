@@ -2,5 +2,9 @@
     {
         "merged": "expo.modules.appgate.app-gate-release-2:/xml/gate_accessibility_service.xml",
         "source": "expo.modules.appgate.app-gate-main-3:/xml/gate_accessibility_service.xml"
+    },
+    {
+        "merged": "C:\\Users\\CarlosGabrielReveloL\\.gradle\\daemon\\9.4.1\\expo.modules.appgate.app-gate-release-2:\\xml\\gate_accessibility_service.xml",
+        "source": "C:\\Users\\CarlosGabrielReveloL\\.gradle\\daemon\\9.4.1\\expo.modules.appgate.app-gate-main-3:\\xml\\gate_accessibility_service.xml"
     }
 ]
