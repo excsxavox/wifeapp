@@ -95,7 +95,7 @@
         "headers": {
           "Cross-Origin-Embedder-Policy": "credentialless",
           "Cross-Origin-Opener-Policy": "same-origin"
-        },
+        }
       },
       "eas": {
         "projectId": "67834e29-6eb0-4ef0-8242-f1f85c8d20a4"

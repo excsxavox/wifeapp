@@ -1,10 +1,25 @@
 import { type Href, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/Screen';
 import { colors } from '@/src/theme/colors';
+import { home, homeFonts, type SymbolName } from '@/src/theme/home';
 
-type LinkItem = { href: Href; title: string; subtitle: string; icon: string };
+type Tone = { tint: string; ink: string };
+
+const ORANGE: Tone = { tint: home.orangeSoft, ink: home.orangeInk };
+const BLUE: Tone = { tint: '#E8EEFC', ink: '#2F57B5' };
+const PURPLE: Tone = { tint: '#F1E9FA', ink: '#6E3FA8' };
+const NEUTRAL: Tone = { tint: '#F1ECE6', ink: '#5A4C42' };
+
+type LinkItem = {
+  href: Href;
+  title: string;
+  subtitle: string;
+  icon: SymbolName;
+  tone: Tone;
+};
 
 const SECTIONS: { title: string; items: LinkItem[] }[] = [
   {
@@ -14,19 +29,26 @@ const SECTIONS: { title: string; items: LinkItem[] }[] = [
         href: '/metas' as Href,
         title: 'Metas de ahorro',
         subtitle: 'Viaje, fondo… y su progreso',
-        icon: '⚑',
+        icon: { ios: 'flag.fill', android: 'flag', web: 'flag' },
+        tone: ORANGE,
       },
       {
         href: '/constancia',
         title: 'Constancia y rangos',
         subtitle: 'Racha, niveles y cómo subir',
-        icon: '✦',
+        icon: {
+          ios: 'flame.fill',
+          android: 'local_fire_department',
+          web: 'local_fire_department',
+        },
+        tone: ORANGE,
       },
       {
         href: '/metricas',
         title: 'Métricas KDA',
         subtitle: 'Aciertos, deslices y detalle',
-        icon: '▦',
+        icon: { ios: 'chart.bar.fill', android: 'bar_chart', web: 'bar_chart' },
+        tone: BLUE,
       },
     ],
   },
@@ -37,13 +59,15 @@ const SECTIONS: { title: string; items: LinkItem[] }[] = [
         href: '/historial',
         title: 'Historial',
         subtitle: 'Todo lo registrado este período',
-        icon: '☰',
+        icon: { ios: 'list.bullet', android: 'receipt_long', web: 'receipt_long' },
+        tone: NEUTRAL,
       },
       {
         href: '/apps-vigiladas',
         title: 'Apps vigiladas',
         subtitle: 'Qué apps cuida el portero',
-        icon: '🛡',
+        icon: { ios: 'shield.fill', android: 'shield', web: 'shield' },
+        tone: PURPLE,
       },
     ],
   },
@@ -54,13 +78,15 @@ const SECTIONS: { title: string; items: LinkItem[] }[] = [
         href: '/perfil',
         title: 'Mi perfil',
         subtitle: 'Avatar animado y compañero/a',
-        icon: '☺',
+        icon: { ios: 'person.fill', android: 'person', web: 'person' },
+        tone: ORANGE,
       },
       {
         href: '/ajustes',
         title: 'Ajustes',
         subtitle: 'PIN, moneda, permisos y cerrar sesión',
-        icon: '⚙',
+        icon: { ios: 'gearshape.fill', android: 'settings', web: 'settings' },
+        tone: NEUTRAL,
       },
     ],
   },
@@ -73,6 +99,7 @@ export default function MasScreen() {
     <Screen
       title="Más"
       subtitle="Todo lo que necesitas, en su lugar."
+      background={home.bg}
       brandMinimal>
       {SECTIONS.map((section) => (
         <View key={section.title} style={styles.section}>
@@ -81,10 +108,11 @@ export default function MasScreen() {
             {section.items.map((link) => (
               <Pressable
                 key={link.title}
-                style={styles.item}
-                onPress={() => router.push(link.href)}>
-                <View style={styles.iconWrap}>
-                  <Text style={styles.icon}>{link.icon}</Text>
+                style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
+                onPress={() => router.navigate(link.href)}
+                accessibilityRole="button">
+                <View style={[styles.iconWrap, { backgroundColor: link.tone.tint }]}>
+                  <SymbolView name={link.icon} tintColor={link.tone.ink} size={20} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemTitle}>{link.title}</Text>
@@ -105,9 +133,9 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   sectionTitle: {
-    fontFamily: 'Manrope_800ExtraBold',
+    fontFamily: homeFonts.heading,
     fontSize: 15,
-    color: colors.ink,
+    color: home.ink,
     marginBottom: 10,
   },
   menu: {
@@ -117,38 +145,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.surface,
+    backgroundColor: home.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: home.line,
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 14,
+  },
+  itemPressed: {
+    backgroundColor: colors.limeSoft,
   },
   iconWrap: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#E7F0D8',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: {
-    fontSize: 16,
-    color: colors.primary,
-  },
   itemTitle: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: homeFonts.bold,
     fontSize: 14,
-    color: colors.ink,
+    color: home.ink,
   },
   itemSub: {
     marginTop: 3,
-    fontFamily: 'DMSans_400Regular',
+    fontFamily: homeFonts.body,
     fontSize: 12,
-    color: colors.inkMuted,
+    color: home.muted,
   },
   chev: {
     fontSize: 22,
-    color: '#A3AD97',
+    color: colors.inkFaint,
   },
 });

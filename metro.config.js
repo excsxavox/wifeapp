@@ -9,6 +9,13 @@ if (!config.resolver.assetExts.includes('wasm')) {
 
 config.resolver.unstable_enablePackageExports = true;
 
+// El backend (server/) no forma parte del bundle de la app: que Metro no lo vigile.
+const serverDir = require('path').join(__dirname, 'server').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+config.resolver.blockList = [].concat(
+  config.resolver.blockList ?? [],
+  new RegExp(`^${serverDir}[\\\\/].*`)
+);
+
 // Required for expo-sqlite on web (SharedArrayBuffer / OPFS).
 config.server.enhanceMiddleware = (middleware) => {
   return (req, res, next) => {

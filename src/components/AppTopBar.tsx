@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: '#E1E7D7',
+    borderColor: colors.border,
     borderRadius: 20,
     paddingHorizontal: 9,
     paddingVertical: 6,
@@ -83,12 +83,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#77965B',
+    backgroundColor: colors.primaryMid,
   },
   pillText: {
     fontFamily: 'DMSans_500Medium',
     fontSize: 10,
-    color: '#79866B',
+    color: colors.inkMuted,
   },
   avatarBtn: {
     alignItems: 'center',

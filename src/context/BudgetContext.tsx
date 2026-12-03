@@ -122,7 +122,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     authEmail: '',
     userRole: 'esposo',
     companionRole: 'esposa',
-    avatarSource: 'pixel',
+    avatarSource: 'disney',
     avatarPhotoUri: '',
     kdaTier: 'Hierro',
     kdaProgressMonths: 0,

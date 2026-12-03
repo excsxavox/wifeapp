@@ -120,7 +120,9 @@ export function PorteroRow({
 
 const styles = StyleSheet.create({
   tile: {
-    flex: 1,
+    // Fills its slot (width via stretch, height via grow); the slot decides the layout.
+    flexGrow: 1,
+    alignSelf: 'stretch',
     backgroundColor: home.surface,
     borderWidth: 1,
     borderColor: home.line,

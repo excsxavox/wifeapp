@@ -1,0 +1,6 @@
+# Solo desarrollo: publica Postgres en tu máquina (solo en 127.0.0.1).
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"

@@ -6,7 +6,7 @@ import { Field } from '@/src/components/Field';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { Screen } from '@/src/components/Screen';
 import { useBudget } from '@/src/context/BudgetContext';
-import { confirmAction, showAlert } from '@/src/domain/feedback';
+import { confirmAction, showAlert, toastSuccess } from '@/src/domain/feedback';
 import { formatMoney, formatMoneyShort, parseAmount } from '@/src/domain/money';
 import { categoryPalette } from '@/src/theme/colors';
 import { categoryLook, home, homeFonts } from '@/src/theme/home';
@@ -82,8 +82,9 @@ export default function PresupuestoScreen() {
     }
     setBusy(true);
     try {
+      const createdName = newName.trim();
       await addCategory({
-        name: newName.trim(),
+        name: createdName,
         monthlyLimit: amount,
         color: newColor,
       });
@@ -91,7 +92,7 @@ export default function PresupuestoScreen() {
       setNewLimit('100');
       setNewColor(categoryPalette[categories.length % categoryPalette.length]);
       setCreating(false);
-      showAlert('Categoría creada', `«${newName.trim()}» ya está en tu plan.`);
+      toastSuccess(`Categoría «${createdName}» creada.`);
     } catch (error) {
       showAlert('No se pudo crear', error instanceof Error ? error.message : 'Intenta de nuevo');
     } finally {

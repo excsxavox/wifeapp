@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
 
 import {
   isAppGateAvailable,
@@ -10,30 +9,20 @@ import {
   waitForGatePermissions,
   type GatePermissions,
 } from '@/modules/app-gate';
-import { AvatarFace } from '@/src/components/AvatarFace';
 import { Field } from '@/src/components/Field';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { ProfileAvatar } from '@/src/components/ProfileAvatar';
 import { Screen } from '@/src/components/Screen';
 import { useBudget } from '@/src/context/BudgetContext';
 import { setSetting } from '@/src/db/queries';
-import type { CompanionRole } from '@/src/db/types';
-import { saveCompanionPhoto } from '@/src/domain/avatar';
 import { clearAuthSession } from '@/src/domain/auth';
-import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
+import { alertWarning, confirmAction, showAlert, toastSuccess } from '@/src/domain/feedback';
 import { setEmergencyPin } from '@/src/domain/pin';
-import {
-  COMPANION_MOODS,
-  companionPhotoUri,
-  moodFromRatio,
-  moodLabel,
-  worstSpentRatio,
-} from '@/src/theme/companions';
 import { colors } from '@/src/theme/colors';
 
 export default function AjustesScreen() {
   const router = useRouter();
-  const { settings, statuses, reloadSettings, refresh } = useBudget();
+  const { settings, reloadSettings, refresh } = useBudget();
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
   const [currency, setCurrency] = useState(settings.currency);
@@ -90,10 +79,6 @@ export default function AjustesScreen() {
     showAlert('Guardado', 'Ajustes generales actualizados.');
   };
 
-  const testInAppAlerts = () => {
-    toastSuccess('Avisos listos · te avisamos al 80% y al 100% del presupuesto.');
-  };
-
   const signOut = () => {
     confirmAction(
       'Cerrar sesión',
@@ -106,63 +91,6 @@ export default function AjustesScreen() {
       }
     );
   };
-
-  const pickAvatar = async (fromCamera: boolean) => {
-    const permission = fromCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      showAlert('Permiso necesario', fromCamera
-          ? 'Sin la cámara no puedo tomar la foto del avatar.'
-          : 'Sin acceso a las fotos no puedo usar esa imagen.');
-      return;
-    }
-    const result = fromCamera
-      ? await ImagePicker.launchCameraAsync({
-          allowsEditing: true,
-          aspect: [1, 1],
-          quality: 0.7,
-        })
-      : await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images'],
-          allowsEditing: true,
-          aspect: [1, 1],
-          quality: 0.7,
-        });
-    if (result.canceled || !result.assets[0]) return;
-    try {
-      const uri = await saveCompanionPhoto(result.assets[0].uri);
-      await setSetting('avatarPhotoUri', uri);
-      await setSetting('avatarSource', 'photo');
-      await reloadSettings();
-    } catch (error) {
-      showAlert('No se pudo guardar la foto', error instanceof Error ? error.message : 'Prueba con otra imagen.');
-    }
-  };
-
-  const saveCompanion = async (role: CompanionRole) => {
-    await setSetting('companionRole', role);
-    await reloadSettings();
-  };
-
-  const saveAvatarSource = async (source: 'pixel' | 'adult' | 'disney') => {
-    await setSetting('avatarSource', source);
-    await reloadSettings();
-  };
-
-  const usePixelAvatar = async () => {
-    await saveAvatarSource('pixel');
-  };
-
-  const useSavedPhoto = async () => {
-    await setSetting('avatarSource', 'photo');
-    await reloadSettings();
-  };
-
-  const photoUri = companionPhotoUri(settings.avatarSource, settings.avatarPhotoUri);
-  const ratio = worstSpentRatio(statuses);
-  const mood = moodFromRatio(ratio);
-  const percent = Math.round(ratio * 100);
 
   return (
     <Screen
@@ -181,126 +109,6 @@ export default function AjustesScreen() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>
       </Link>
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Avatar</Text>
-        <Text style={styles.cardBody}>
-          La burbuja usa este rostro. Chica o chico cambia el dibujo y cómo te
-          habla. Puedes elegir el dibujo pixelado, la versión adulta, el estilo
-          Disney del login o una foto. El dibujo cambia de cara según lo
-          gastado: tranquilo hasta 45%, atento hasta 70%, molesto hasta 85%,
-          enojado hasta 100% y furioso si te pasas. Si pones una foto, la
-          imagen cabe entera y la palabra bajo el retrato marca el enojo.
-        </Text>
-        <View style={styles.preview}>
-          <AvatarFace
-            role={settings.companionRole}
-            mood={mood}
-            photoUri={photoUri}
-            size={108}
-            showLabel
-          />
-          <View style={styles.previewCopy}>
-            <Text style={styles.previewTitle}>
-              {moodLabel(settings.companionRole, mood)}
-            </Text>
-            <Text style={styles.previewBody}>
-              {statuses.length === 0
-                ? 'Todavía no hay presupuesto para medir el enojo.'
-                : `La categoría más gastada va al ${percent}%.`}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.moodRow}>
-          {COMPANION_MOODS.map((item) => (
-            <View key={item} style={styles.moodItem}>
-              <AvatarFace
-                role={settings.companionRole}
-                mood={item}
-                photoUri={photoUri}
-                size={44}
-              />
-              <Text style={styles.moodLabel}>
-                {moodLabel(settings.companionRole, item)}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <View style={styles.companionRow}>
-          {(
-            [
-              { source: 'pixel' as const, label: 'Pixelado' },
-              { source: 'adult' as const, label: 'Adulto' },
-              { source: 'disney' as const, label: 'Disney' },
-            ] as const
-          ).map((option) => (
-            <Pressable
-              key={option.source}
-              onPress={() => saveAvatarSource(option.source)}
-              style={[
-                styles.companionCard,
-                settings.avatarSource === option.source &&
-                  styles.companionCardActive,
-              ]}>
-              <AvatarFace
-                role={settings.companionRole}
-                mood="happy"
-                variant={option.source}
-                size={64}
-              />
-              <Text style={styles.companionLabel}>{option.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.companionRow}>
-          {(
-            [
-              { role: 'esposa' as const, label: 'Chica' },
-              { role: 'esposo' as const, label: 'Chico' },
-            ] as const
-          ).map((option) => (
-            <Pressable
-              key={option.role}
-              onPress={() => saveCompanion(option.role)}
-              style={[
-                styles.companionCard,
-                settings.companionRole === option.role &&
-                  styles.companionCardActive,
-              ]}>
-              <AvatarFace
-                role={option.role}
-                mood={settings.companionRole === option.role ? mood : 'happy'}
-                photoUri={settings.companionRole === option.role ? photoUri : null}
-                size={72}
-              />
-              <Text style={styles.companionLabel}>{option.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <PrimaryButton
-          label="Elegir foto"
-          onPress={() => pickAvatar(false)}
-          style={{ marginBottom: 8 }}
-        />
-        <PrimaryButton
-          label="Tomar foto"
-          variant="secondary"
-          onPress={() => pickAvatar(true)}
-          style={{ marginBottom: 8 }}
-        />
-        {settings.avatarSource === 'photo' ? (
-          <PrimaryButton
-            label="Volver al avatar pixelado"
-            variant="ghost"
-            onPress={usePixelAvatar}
-          />
-        ) : settings.avatarPhotoUri ? (
-          <PrimaryButton
-            label="Volver a usar mi foto"
-            variant="ghost"
-            onPress={useSavedPhoto}
-          />
-        ) : null}
-      </View>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Código de emergencia</Text>
@@ -345,20 +153,6 @@ export default function AjustesScreen() {
           placeholder="USD"
         />
         <PrimaryButton label="Guardar" variant="secondary" onPress={saveGeneral} />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Avisos</Text>
-        <Text style={styles.cardBody}>
-          Los avisos son in-app (Notiflix): toast y alertas dentro de WifeApp,
-          sin notificaciones del celular. Te avisamos al 80% y al 100% del
-          presupuesto.
-        </Text>
-        <PrimaryButton
-          label="Probar aviso in-app"
-          variant="secondary"
-          onPress={testInAppAlerts}
-        />
       </View>
 
       {Platform.OS === 'android' ? (
@@ -412,15 +206,7 @@ export default function AjustesScreen() {
             }}
           />
         </View>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>iPhone</Text>
-          <Text style={styles.cardBody}>
-            Apple no permite bloquear Uber o la banca desde otra app. Aquí
-            registras gastos y recibes avisos cuando te pasas del presupuesto.
-          </Text>
-        </View>
-      )}
+      ) : null}
 
       <PrimaryButton
         label="Apps vigiladas / clasificar"
@@ -477,68 +263,8 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginBottom: 0,
   },
-  companionRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 12,
-  },
-  companionCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    padding: 8,
-    alignItems: 'center',
-    backgroundColor: colors.bgElevated,
-  },
-  companionCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  companionLabel: {
-    marginTop: 8,
-    fontFamily: 'DMSans_700Bold',
-    color: colors.ink,
-  },
   chevron: {
     fontSize: 22,
-    color: '#A3AD97',
-  },
-  preview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 14,
-  },
-  previewCopy: {
-    flex: 1,
-  },
-  previewTitle: {
-    fontFamily: 'DMSans_700Bold',
-    fontSize: 16,
-    color: colors.ink,
-  },
-  previewBody: {
-    marginTop: 4,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 13,
-    color: colors.inkMuted,
-    lineHeight: 18,
-  },
-  moodRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 14,
-  },
-  moodItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  moodLabel: {
-    marginTop: 4,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 9,
-    color: colors.inkMuted,
-    textAlign: 'center',
+    color: colors.inkFaint,
   },
 });

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
 
 import { CategoryChip } from '@/src/components/CategoryChip';
 import { Screen } from '@/src/components/Screen';
 import { useBudget } from '@/src/context/BudgetContext';
+import { confirmAction } from '@/src/domain/feedback';
 import { formatMoney } from '@/src/domain/money';
 import { colors } from '@/src/theme/colors';
 
@@ -133,10 +133,10 @@ const styles = StyleSheet.create({
   badgeText: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 12,
-    color: colors.primary,
+    color: colors.accent,
   },
   summary: {
-    backgroundColor: '#E7F0D8',
+    backgroundColor: colors.primarySoft,
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 12,
-    color: '#6F7F5F',
+    color: colors.accent,
   },
   summaryValue: {
     marginTop: 4,

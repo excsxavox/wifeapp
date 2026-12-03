@@ -178,7 +178,7 @@ export default function ResumenScreen() {
   const goPortero = () => router.push('/apps-vigiladas');
   const goBudget = () => router.push('/presupuesto');
   const goGoals = () => router.push('/metas' as never);
-  const goRank = () => router.push('/constancia');
+  const goRank = () => router.navigate('/constancia');
 
   const hero = (
     <TodayHero
@@ -294,8 +294,8 @@ export default function ResumenScreen() {
               onSeeAll={goBudget}
             />
             <View style={[styles.tiles, compact && styles.tilesStack]}>
-              {goal}
-              {rankTile}
+              <View style={compact ? styles.tileSlotStack : styles.tileSlot}>{goal}</View>
+              <View style={compact ? styles.tileSlotStack : styles.tileSlot}>{rankTile}</View>
             </View>
           </View>
         )}
@@ -375,6 +375,18 @@ const styles = StyleSheet.create({
   },
   tilesStack: {
     flexDirection: 'column',
+    flexWrap: 'nowrap',
+    alignItems: 'stretch',
+  },
+  // Two tiles per row when they fit; otherwise each wraps and takes the full width.
+  tileSlot: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 150,
+    minWidth: 150,
+  },
+  tileSlotStack: {
+    alignSelf: 'stretch',
   },
   wideWrap: {
     width: '100%',

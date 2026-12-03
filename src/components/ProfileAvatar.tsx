@@ -11,22 +11,23 @@ import { useEffect } from 'react';
 
 import { AvatarFace } from '@/src/components/AvatarFace';
 import { useBudget } from '@/src/context/BudgetContext';
+import type { CompanionRole } from '@/src/db/types';
 import { colors } from '@/src/theme/colors';
-import {
-  companionPhotoUri,
-  moodFromRatio,
-  worstSpentRatio,
-} from '@/src/theme/companions';
 
 type Props = {
   size?: number;
 };
 
-/** Cabecera de perfil. Con foto, muestra esa imagen y el emoji del gasto. */
+/** El perfil del usuario muestra el personaje contrario al compañero/a. */
+export function oppositeRole(role: CompanionRole): CompanionRole {
+  return role === 'esposa' ? 'esposo' : 'esposa';
+}
+
+/** Cabecera de perfil: el personaje opuesto al compañero/a, con el anillo animado. */
 export function ProfileAvatar({ size = 42 }: Props) {
-  const { settings, statuses } = useBudget();
-  const photoUri = companionPhotoUri(settings.avatarSource, settings.avatarPhotoUri);
-  const mood = moodFromRatio(worstSpentRatio(statuses));
+  const { settings } = useBudget();
+  const userFace = oppositeRole(settings.companionRole ?? 'esposa');
+
   const pulse = useSharedValue(1);
   const glow = useSharedValue(0.35);
 
@@ -54,23 +55,6 @@ export function ProfileAvatar({ size = 42 }: Props) {
     opacity: glow.value,
   }));
 
-  const head = Math.round(size * 0.22);
-  const bodyW = Math.round(size * 0.42);
-  const bodyH = Math.round(size * 0.28);
-
-  if (photoUri) {
-    return (
-      <View pointerEvents="none">
-        <AvatarFace
-          role={settings.companionRole}
-          mood={mood}
-          photoUri={photoUri}
-          size={size}
-        />
-      </View>
-    );
-  }
-
   return (
     <View
       pointerEvents="none"
@@ -87,39 +71,7 @@ export function ProfileAvatar({ size = 42 }: Props) {
           ringStyle,
         ]}
       />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.face,
-          {
-            width: size - 4,
-            height: size - 4,
-            borderRadius: (size - 4) / 2,
-          },
-        ]}>
-        <View
-          style={[
-            styles.head,
-            {
-              width: head,
-              height: head,
-              borderRadius: head / 2,
-              marginBottom: Math.round(size * 0.04),
-            },
-          ]}
-        />
-        <View
-          style={[
-            styles.body,
-            {
-              width: bodyW,
-              height: bodyH,
-              borderTopLeftRadius: bodyW / 2,
-              borderTopRightRadius: bodyW / 2,
-            },
-          ]}
-        />
-      </View>
+      <AvatarFace role={userFace} mood="happy" size={size - 4} />
     </View>
   );
 }
@@ -131,18 +83,6 @@ const styles = StyleSheet.create({
   },
   ring: {
     position: 'absolute',
-    backgroundColor: '#D9EDAB',
-  },
-  face: {
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  head: {
-    backgroundColor: '#E7F0D8',
-  },
-  body: {
-    backgroundColor: '#E7F0D8',
+    backgroundColor: colors.lime,
   },
 });

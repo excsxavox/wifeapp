@@ -9,7 +9,7 @@ import { useBudget } from '@/src/context/BudgetContext';
 import { setSetting } from '@/src/db/queries';
 import type { CompanionRole } from '@/src/db/types';
 import { clearAuthSession } from '@/src/domain/auth';
-import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
+import { confirmAction } from '@/src/domain/feedback';
 import {
   companionPhotoUri,
   moodFromRatio,
@@ -23,17 +23,31 @@ export default function PerfilScreen() {
   const companionRole = settings.companionRole ?? 'esposa';
   const photoUri = companionPhotoUri(settings.avatarSource, settings.avatarPhotoUri);
   const mood = moodFromRatio(worstSpentRatio(statuses));
-
   const saveCompanion = async (role: CompanionRole) => {
     await setSetting('companionRole', role);
     await reloadSettings();
   };
+
+  const isGuest = settings.authMode === 'guest';
 
   const signOut = () => {
     confirmAction(
       'Cerrar sesión',
       'Volverás a la pantalla de inicio. Tus datos locales se conservan.',
       'Cerrar sesión',
+      async () => {
+        await clearAuthSession();
+        await reloadSettings();
+        router.replace('/login');
+      }
+    );
+  };
+
+  const createAccount = () => {
+    confirmAction(
+      'Crear una cuenta',
+      'Irás a la pantalla de acceso para crear tu cuenta. Tus gastos y metas se conservan.',
+      'Continuar',
       async () => {
         await clearAuthSession();
         await reloadSettings();
@@ -58,11 +72,23 @@ export default function PerfilScreen() {
       </View>
 
       <View style={styles.card}>
+        <Text style={styles.cardTitle}>Tu acceso</Text>
+        <Text style={[styles.cardBody, !isGuest && { marginBottom: 0 }]}>
+          {isGuest
+            ? 'Estás usando WifeApp sin cuenta. Crea una para entrar con correo y contraseña.'
+            : `Sesión iniciada como ${settings.authEmail || 'tu cuenta'}.`}
+        </Text>
+        {isGuest ? (
+          <PrimaryButton label="Crear cuenta" variant="secondary" onPress={createAccount} />
+        ) : null}
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.cardTitle}>Compañero / compañera</Text>
         <Text style={styles.cardBody}>
           {photoUri
-            ? 'La foto se usa en el inicio, el portero y el coach. Chica o chico solo cambia el dibujo si vuelves al avatar pixelado, adulto o Disney.'
-            : 'Este dibujo sale en el portero y el coach. En Ajustes eliges pixelado, adulto o Disney.'}
+            ? 'La foto se usa en el inicio, el portero y el coach. Toca Cambiar compañero para elegir otro estilo o foto.'
+            : 'Este dibujo sale en el portero y el coach. Toca Cambiar compañero para elegir pixelado, adulto, Disney o una foto.'}
         </Text>
         <View style={styles.row}>
           {(
@@ -88,6 +114,12 @@ export default function PerfilScreen() {
             </Pressable>
           ))}
         </View>
+        <PrimaryButton
+          label="Cambiar compañero"
+          variant="secondary"
+          onPress={() => router.push('/companero')}
+          style={{ marginTop: 12 }}
+        />
       </View>
 
       <Link href="/ajustes" asChild>

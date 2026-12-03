@@ -55,7 +55,7 @@ export default function MetricasScreen() {
       onRefresh={onRefresh}>
       <Pressable
         style={styles.monthChip}
-        onPress={() => router.push('/constancia')}>
+        onPress={() => router.navigate('/constancia')}>
         <Text style={styles.monthChipText}>
           {kda.monthQualifies
             ? `Este mes califica · ratio ${kda.ratioLabel}`
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#E7F0D8',
+    backgroundColor: colors.primarySoft,
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 14,

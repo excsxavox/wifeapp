@@ -161,7 +161,7 @@ export async function getSettings(): Promise<AppSettings> {
       map.avatarSource === 'adult' ||
       map.avatarSource === 'disney'
         ? map.avatarSource
-        : 'pixel',
+        : 'disney',
     avatarPhotoUri: map.avatarPhotoUri ?? '',
     kdaTier: map.kdaTier ?? 'Hierro',
     kdaProgressMonths: Number(map.kdaProgressMonths ?? 0),

@@ -104,6 +104,18 @@ export default function RootLayout() {
           options={{ title: 'Mi perfil', presentation: 'card' }}
         />
         <Stack.Screen
+          name="metricas"
+          options={{ title: 'Métricas KDA', presentation: 'card' }}
+        />
+        <Stack.Screen
+          name="historial"
+          options={{ title: 'Historial', presentation: 'card' }}
+        />
+        <Stack.Screen
+          name="companero"
+          options={{ title: 'Compañero', presentation: 'card' }}
+        />
+        <Stack.Screen
           name="ajustes"
           options={{ title: 'Ajustes', presentation: 'card' }}
         />

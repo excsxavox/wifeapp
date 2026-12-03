@@ -32,6 +32,12 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+
+# backend (server/)
+server/node_modules/
+server/dist/
+server/.env
 
 # typescript
 *.tsbuildinfo

@@ -112,8 +112,6 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="metricas" options={{ href: null }} />
-      <Tabs.Screen name="historial" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -217,6 +217,15 @@ export async function getDatabase() {
           );
         }
 
+        const avatarSource = await db.getFirstAsync<{ value: string }>(
+          `SELECT value FROM settings WHERE key = 'avatarSource'`
+        );
+        if (!avatarSource) {
+          await db.runAsync(
+            `INSERT INTO settings (key, value) VALUES ('avatarSource', 'disney')`
+          );
+        }
+
         const userRole = await db.getFirstAsync<{ value: string }>(
           `SELECT value FROM settings WHERE key = 'userRole'`
         );

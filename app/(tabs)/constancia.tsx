@@ -182,7 +182,7 @@ export default function ConstanciaScreen() {
         <PrimaryButton
           label={recordedToday ? 'Ver historial' : 'Registrar gasto'}
           onPress={() =>
-            router.push(recordedToday ? '/historial' : '/registrar')
+            router.navigate(recordedToday ? '/historial' : '/registrar')
           }
         />
       </View>
@@ -203,7 +203,7 @@ export default function ConstanciaScreen() {
             currentTier={kda.tier}
             progressMonths={kda.progressMonths}
           />
-          <Pressable onPress={() => router.push('/metricas')}>
+          <Pressable onPress={() => router.navigate('/metricas')}>
             <Text style={styles.metricsLink}>Ver métricas KDA del mes →</Text>
           </Pressable>
         </View>

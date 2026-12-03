@@ -533,8 +533,8 @@ class GateOverlay(private val service: AccessibilityService) {
     config: OverlayConfig
   ) {
     val amount = input("Monto (${config.currency})", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
-    val reason = input("¿De qué fue? Ej. Uber al trabajo", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-    item?.optString("reason")?.takeIf { it.isNotBlank() && it != "Solo ver" }?.let { reason.setText(it) }
+    // Sin campo de descripción: se usa el motivo guardado o el nombre de la app.
+    val presetReason = item?.optString("reason")?.takeIf { it.isNotBlank() && it != "Solo ver" }.orEmpty()
 
     val focusOnTouch = View.OnTouchListener { v, event ->
       if (event.actionMasked == MotionEvent.ACTION_DOWN && !isFocusable()) {
@@ -549,10 +549,8 @@ class GateOverlay(private val service: AccessibilityService) {
       false
     }
     amount.setOnTouchListener(focusOnTouch)
-    reason.setOnTouchListener(focusOnTouch)
 
     bubble.addView(amount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(10) })
-    bubble.addView(reason, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) })
 
     val actions = LinearLayout(service).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -569,7 +567,7 @@ class GateOverlay(private val service: AccessibilityService) {
           amount.error = "Escribe el monto"
           return@button
         }
-        settleSave(Math.round(value * 100.0) / 100.0, reason.text.toString().trim(), config)
+        settleSave(Math.round(value * 100.0) / 100.0, presetReason, config)
       },
       LinearLayout.LayoutParams(0, dp(40), 1f)
     )
