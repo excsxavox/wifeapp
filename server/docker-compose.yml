@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-wifeapp}
       POSTGRES_USER: ${POSTGRES_USER:-wifeapp}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en server/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -28,7 +28,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-wifeapp}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-wifeapp}
-      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en server/.env}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
       PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-8}

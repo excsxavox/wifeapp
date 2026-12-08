@@ -35,7 +35,8 @@ const KEY_EMAIL = 'wifeapp_auth_email';
 const KEY_HASH = 'wifeapp_auth_password_hash';
 const KEY_SALT = 'wifeapp_auth_salt';
 
-export const MIN_PASSWORD_LENGTH = 6;
+/** Mínimo alineado con el servidor (PASSWORD_MIN_LENGTH por defecto). */
+export const MIN_PASSWORD_LENGTH = 8;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MS = 30_000;
 
@@ -239,8 +240,8 @@ export function createAuthService(storage: AuthStorage) {
     await startSession(normalized);
   }
 
-  /** Sesión con cuenta del servidor (Google): el identificador es el nombre de usuario. */
-  async function startGoogleSession(username: string): Promise<void> {
+  /** Sesión con cuenta del servidor: el identificador es el nombre de usuario (o correo). */
+  async function startRemoteSession(username: string): Promise<void> {
     const name = username.trim();
     if (!name) throw new AuthError('Falta el nombre de usuario.', 'invalid_input', 'email');
     await startSession(name);
@@ -272,7 +273,7 @@ export function createAuthService(storage: AuthStorage) {
     getLocalAccountEmail,
     registerLocalAccount,
     loginLocalAccount,
-    startGoogleSession,
+    startRemoteSession,
     resetLocalAccount,
     continueAsGuest,
     clearAuthSession,
