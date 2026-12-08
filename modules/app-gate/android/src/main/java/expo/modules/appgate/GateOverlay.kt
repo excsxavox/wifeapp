@@ -141,7 +141,6 @@ class GateOverlay(private val service: AccessibilityService) {
     expanded = true
     render()
     scheduleCollapse(12_000L)
-    val config = GateStore.getOverlayConfig(service)
     GateStore.markPrompt(service, packageName)
     val (line, _) = copy(config.role, config.labelFor(packageName), null)
     val title = if (config.role == "esposo") "Tu esposo" else "Tu esposa"
@@ -151,16 +150,16 @@ class GateOverlay(private val service: AccessibilityService) {
   /** Left a watched app (or periodic reminder): ask amount + what it was. */
   fun showSettle(id: String, isReminder: Boolean) {
     val item = GateStore.getPendingExpense(service, id) ?: return
+    val config = GateStore.getOverlayConfig(service)
     mode = Mode.SETTLE
     pendingId = id
     targetPackage = item.optString("packageName")
     reminder = isReminder
     selectedCategory = item.optInt("categoryId", -1).takeIf { it > 0 }
-      ?: GateStore.getOverlayConfig(service).defaultCategoryFor(targetPackage ?: "")
+      ?: config.defaultCategoryFor(targetPackage ?: "")
     expanded = true
     render()
     scheduleCollapse(30_000L)
-    val config = GateStore.getOverlayConfig(service)
     val pkg = targetPackage ?: ""
     GateStore.markPrompt(service, pkg)
     val (line, _) = copy(config.role, config.labelFor(pkg), item)
