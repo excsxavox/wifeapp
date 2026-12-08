@@ -45,3 +45,8 @@ server/.env
 # generated native folders
 /ios
 /android
+
+# Gradle (p. ej. modules/app-gate/android/build)
+**/android/build/
+**/android/.gradle/
+**/android/local.properties
