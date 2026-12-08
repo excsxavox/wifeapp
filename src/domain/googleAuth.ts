@@ -1,16 +1,12 @@
-import * as SecureStore from 'expo-secure-store';
-
 import { ApiError, apiRequest } from '@/src/domain/api';
-import { startGoogleSession } from '@/src/domain/auth';
+import { startRemoteSession } from '@/src/domain/auth';
+import { authedRequest, saveApiTokens, setLastLoginId } from '@/src/domain/session';
 import { validateUsernameFormat } from '@/src/domain/username';
 
 /** ID de cliente OAuth "Web" de Google Cloud (termina en .apps.googleusercontent.com). */
 const WEB_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '').trim();
 /** Solo iOS: ID de cliente OAuth de tipo iOS. */
 const IOS_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '').trim();
-
-const KEY_ACCESS = 'wifeapp_api_access_token';
-const KEY_REFRESH = 'wifeapp_api_refresh_token';
 
 export type GoogleAuthErrorCode = 'not_configured' | 'unavailable' | 'failed';
 
@@ -39,7 +35,7 @@ export type UsernameStatus =
 type GoogleModule = typeof import('react-native-nitro-google-signin');
 
 type AuthResponse = {
-  user: { id: string; email: string; username: string | null };
+  user: { id: string; email: string | null; username: string | null };
   needsUsername: boolean;
   accessToken: string;
   refreshToken: string;
@@ -78,35 +74,6 @@ function describeNativeError(error: unknown): string {
       return error instanceof Error && error.message
         ? error.message
         : 'No se pudo iniciar sesión con Google.';
-  }
-}
-
-async function saveTokens(tokens: { accessToken: string; refreshToken: string }) {
-  await SecureStore.setItemAsync(KEY_ACCESS, tokens.accessToken);
-  await SecureStore.setItemAsync(KEY_REFRESH, tokens.refreshToken);
-}
-
-/** Petición con sesión; si el token venció, lo renueva una vez y reintenta. */
-async function authedRequest<T>(
-  method: 'GET' | 'PUT' | 'POST' | 'DELETE',
-  path: string,
-  body?: unknown
-): Promise<T> {
-  const access = await SecureStore.getItemAsync(KEY_ACCESS);
-  try {
-    if (!access) throw new ApiError('Sesión expirada', 401, 'UNAUTHORIZED');
-    return await apiRequest<T>(method, path, { body, token: access });
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    const refresh = await SecureStore.getItemAsync(KEY_REFRESH);
-    if (!refresh) throw error;
-    const fresh = await apiRequest<{ accessToken: string; refreshToken: string }>(
-      'POST',
-      '/v1/auth/refresh',
-      { body: { refreshToken: refresh } }
-    );
-    await saveTokens(fresh);
-    return apiRequest<T>(method, path, { body, token: fresh.accessToken });
   }
 }
 
@@ -165,12 +132,13 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
       'failed'
     );
   }
-  await saveTokens(auth);
+  await saveApiTokens(auth);
 
   if (auth.needsUsername || !auth.user.username) {
     return { kind: 'needsUsername', email: auth.user.email || email || '', name };
   }
-  await startGoogleSession(auth.user.username);
+  await startRemoteSession(auth.user.username);
+  await setLastLoginId(auth.user.username);
   return { kind: 'signedIn', username: auth.user.username };
 }
 
@@ -178,16 +146,23 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
 export async function checkUsernameAvailable(username: string): Promise<UsernameStatus> {
   const message = validateUsernameFormat(username);
   if (message) return { state: 'invalid', message };
-  const result = await apiRequest<{ available: boolean; reason?: 'invalid' | 'taken' | 'reserved' }>(
-    'GET',
-    `/v1/auth/username-available?username=${encodeURIComponent(username.trim())}`
-  );
-  if (result.available) return { state: 'available' };
-  if (result.reason === 'reserved') return { state: 'reserved' };
-  if (result.reason === 'invalid') {
-    return { state: 'invalid', message: validateUsernameFormat(username) ?? 'Nombre no válido.' };
+  try {
+    const result = await apiRequest<{
+      available: boolean;
+      reason?: 'invalid' | 'taken' | 'reserved';
+    }>('GET', `/v1/auth/username-available?username=${encodeURIComponent(username.trim())}`);
+    if (result.available) return { state: 'available' };
+    if (result.reason === 'reserved') return { state: 'reserved' };
+    if (result.reason === 'invalid') {
+      return { state: 'invalid', message: validateUsernameFormat(username) ?? 'Nombre no válido.' };
+    }
+    return { state: 'taken' };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { state: 'invalid', message: error.message };
+    }
+    throw error;
   }
-  return { state: 'taken' };
 }
 
 /** Guarda el nombre de usuario en el servidor y abre la sesión. */
@@ -195,7 +170,10 @@ export async function claimUsername(username: string): Promise<string> {
   const name = username.trim();
   const message = validateUsernameFormat(name);
   if (message) throw new GoogleAuthError(message, 'failed');
-  const saved = await authedRequest<{ username: string }>('PUT', '/v1/me/username', { username: name });
-  await startGoogleSession(saved.username);
+  const saved = await authedRequest<{ username: string }>('PUT', '/v1/me/username', {
+    username: name,
+  });
+  await startRemoteSession(saved.username);
+  await setLastLoginId(saved.username);
   return saved.username;
 }

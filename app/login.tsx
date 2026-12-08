@@ -24,16 +24,18 @@ import { getSettings } from '@/src/db/queries';
 import {
   AuthError,
   continueAsGuest,
-  getLocalAccountEmail,
-  hasLocalAccount,
-  loginLocalAccount,
   MIN_PASSWORD_LENGTH,
-  registerLocalAccount,
   resetLocalAccount,
   type AuthField,
 } from '@/src/domain/auth';
 import { confirmAction, showAlert, toastSuccess } from '@/src/domain/feedback';
 import { GoogleAuthError, claimUsername, signInWithGoogle } from '@/src/domain/googleAuth';
+import {
+  getRememberedLoginId,
+  loginRemoteAccount,
+  registerRemoteAccount,
+} from '@/src/domain/remoteAuth';
+import { USERNAME_MAX } from '@/src/domain/username';
 import { colors } from '@/src/theme/colors';
 
 type TextInputHandle = ComponentRef<typeof TextInput>;
@@ -57,8 +59,7 @@ export default function LoginScreen() {
   const [googleProfile, setGoogleProfile] = useState<{ email: string; name: string | null } | null>(
     null
   );
-  const [hasAccount, setHasAccount] = useState(false);
-  const [savedEmail, setSavedEmail] = useState<string | null>(null);
+  const [savedLogin, setSavedLogin] = useState<string | null>(null);
   const passwordRef = useRef<TextInputHandle>(null);
   // En pantallas altas el flex libre dejaba un hueco enorme; limitamos el hero.
   const heroHeight = Math.min(Math.max(windowHeight * 0.34, 230), 290);
@@ -66,11 +67,9 @@ export default function LoginScreen() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const exists = await hasLocalAccount();
-      const saved = await getLocalAccountEmail();
+      const saved = await getRememberedLoginId();
       if (!active) return;
-      setHasAccount(exists);
-      setSavedEmail(exists ? saved : null);
+      setSavedLogin(saved);
     })();
     return () => {
       active = false;
@@ -94,9 +93,12 @@ export default function LoginScreen() {
     setErrors({});
     setPassword('');
     setShowPassword(false);
-    if (hasAccount || target === 'email') {
+    if (target === 'email') {
       setMode('login');
-      setEmail(savedEmail ?? '');
+      setEmail(savedLogin?.includes('@') ? savedLogin : '');
+    } else if (savedLogin) {
+      setMode('login');
+      setEmail(savedLogin);
     } else {
       setMode('register');
       setEmail('');
@@ -116,14 +118,6 @@ export default function LoginScreen() {
 
   const handleAuthError = (error: unknown, title: string) => {
     if (error instanceof AuthError) {
-      if (error.code === 'no_account') {
-        setHasAccount(false);
-        setSavedEmail(null);
-        setMode('register');
-        setErrors({});
-        showAlert('Sin cuenta guardada', error.message);
-        return;
-      }
       if (error.field) {
         setErrors({ [error.field]: error.message });
         return;
@@ -149,23 +143,12 @@ export default function LoginScreen() {
     setErrors({});
     setBusy(true);
     try {
-      await loginLocalAccount(email, password);
+      const name = await loginRemoteAccount(email, password);
+      setSavedLogin(name);
+      toastSuccess(`Hola, ${name}`);
       await finishAuth();
     } catch (error) {
       handleAuthError(error, 'No se pudo entrar');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const createAccount = async (replace: boolean) => {
-    setBusy(true);
-    try {
-      await registerLocalAccount(email, password, { replace });
-      toastSuccess('Cuenta creada. ¡Bienvenido!');
-      await finishAuth();
-    } catch (error) {
-      handleAuthError(error, 'No se pudo crear la cuenta');
     } finally {
       setBusy(false);
     }
@@ -180,33 +163,34 @@ export default function LoginScreen() {
       });
       return;
     }
-    if (hasAccount) {
-      confirmAction(
-        'Reemplazar cuenta',
-        `Ya hay una cuenta guardada en este dispositivo${savedEmail ? ` (${savedEmail})` : ''}. Si creas otra, la anterior dejará de funcionar. Tus gastos y metas se conservan.`,
-        'Reemplazar',
-        () => createAccount(true)
-      );
-      return;
+    setBusy(true);
+    try {
+      const name = await registerRemoteAccount(email, password);
+      setSavedLogin(name);
+      toastSuccess('Cuenta creada. ¡Bienvenido!');
+      await finishAuth();
+    } catch (error) {
+      handleAuthError(error, 'No se pudo crear la cuenta');
+    } finally {
+      setBusy(false);
     }
-    await createAccount(false);
   };
 
   const onSubmit = () => (formMode === 'login' ? onLogin() : onRegister());
 
   const onForgot = () => {
     confirmAction(
-      'Restablecer cuenta',
-      'Se borrará la cuenta guardada en este dispositivo. Tus gastos, metas y ajustes se conservan y podrás crear una cuenta nueva.',
-      'Restablecer',
+      'Limpiar sesión en este teléfono',
+      'Se olvidará el usuario guardado en este dispositivo. Tu cuenta en el servidor no se borra; podrás entrar otra vez con tu usuario y contraseña.',
+      'Limpiar',
       async () => {
         await resetLocalAccount();
-        setHasAccount(false);
-        setSavedEmail(null);
+        setSavedLogin(null);
         setMode('register');
+        setEmail('');
         setPassword('');
         setErrors({});
-        toastSuccess('Cuenta restablecida. Crea una nueva.');
+        toastSuccess('Listo. Crea una cuenta o entra de nuevo.');
       }
     );
   };
@@ -360,7 +344,7 @@ export default function LoginScreen() {
                   <Text style={styles.backText}>← Volver</Text>
                 </Pressable>
 
-                {hasAccount && !emailOnly ? (
+                {!emailOnly ? (
                   <View style={styles.tabs}>
                     <ModeTab
                       label="Entrar"
@@ -382,41 +366,36 @@ export default function LoginScreen() {
                       ? 'Entra con tu cuenta'
                       : 'Crea tu cuenta WifeApp'}
                 </Text>
-                {emailOnly && !hasAccount ? (
-                  <Text style={styles.notice}>
-                    No hay ninguna cuenta guardada en este dispositivo. Crea una con «Continuar con
-                    cuenta WifeApp».
-                  </Text>
-                ) : null}
-                {formMode === 'register' && hasAccount ? (
-                  <Text style={styles.notice}>
-                    Ya hay una cuenta guardada en este dispositivo
-                    {savedEmail ? ` (${savedEmail})` : ''}. Crear otra la reemplaza; tus gastos y metas se
-                    conservan.
-                  </Text>
-                ) : null}
-                {formMode === 'register' && !hasAccount ? (
+                {formMode === 'register' && !emailOnly ? (
                   <Text style={styles.noticeSoft}>
-                    Tu cuenta se guarda solo en este dispositivo.
+                    Tu cuenta se guarda en el servidor. Usa 3–20 caracteres: letras, números, punto o
+                    guion bajo.
+                  </Text>
+                ) : null}
+                {emailOnly ? (
+                  <Text style={styles.noticeSoft}>
+                    Si creaste la cuenta con correo, entra aquí. Si solo tienes usuario, usa «cuenta
+                    WifeApp».
                   </Text>
                 ) : null}
 
                 <AuthInput
-                  label={emailOnly ? 'Correo' : 'Nombre'}
+                  label={emailOnly ? 'Correo' : 'Nombre de usuario'}
                   value={email}
                   onChangeText={(text) => {
-                    setEmail(text);
+                    setEmail(emailOnly ? text : text.replace(/\s/g, ''));
                     clearError('email');
                   }}
                   error={errors.email}
-                  autoCapitalize={emailOnly ? 'none' : 'words'}
+                  autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete={emailOnly ? 'email' : 'username'}
                   textContentType={emailOnly ? 'emailAddress' : 'username'}
                   keyboardType={emailOnly ? 'email-address' : 'default'}
+                  maxLength={emailOnly ? 254 : USERNAME_MAX}
                   returnKeyType="next"
                   onSubmitEditing={() => passwordRef.current?.focus()}
-                  placeholder={emailOnly ? 'tu@correo.com' : 'Tu nombre'}
+                  placeholder={emailOnly ? 'tu@correo.com' : 'tu_usuario'}
                   editable={!busy}
                 />
 
@@ -457,13 +436,13 @@ export default function LoginScreen() {
                   loading={busy}
                 />
 
-                {formMode === 'login' && hasAccount ? (
+                {formMode === 'login' ? (
                   <Pressable
                     onPress={onForgot}
                     disabled={busy}
                     hitSlop={8}
                     style={styles.forgotLink}>
-                    <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+                    <Text style={styles.forgotText}>Limpiar usuario de este teléfono</Text>
                   </Pressable>
                 ) : null}
               </View>

@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
 import { createAuthService } from '@/src/domain/authCore';
+import { clearApiTokens, clearLastLoginId } from '@/src/domain/session';
 
 export {
   AuthError,
@@ -21,8 +22,17 @@ export const {
   getLocalAccountEmail,
   registerLocalAccount,
   loginLocalAccount,
-  startGoogleSession,
-  resetLocalAccount,
+  startRemoteSession,
   continueAsGuest,
-  clearAuthSession,
 } = service;
+
+export async function resetLocalAccount(): Promise<void> {
+  await service.resetLocalAccount();
+  await clearApiTokens();
+  await clearLastLoginId();
+}
+
+export async function clearAuthSession(): Promise<void> {
+  await service.clearAuthSession();
+  await clearApiTokens();
+}

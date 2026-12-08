@@ -45,7 +45,7 @@ export function registerAuthRoutes(app: FastifyInstance) {
     .trim()
     .regex(USERNAME_PATTERN, 'Usa de 3 a 20 caracteres: letras, números, punto o guion bajo');
 
-  type UserRow = { id: string; email: string; username: string | null };
+  type UserRow = { id: string; email: string | null; username: string | null };
   const publicUser = (user: UserRow) => ({
     id: user.id,
     email: user.email,
@@ -87,19 +87,43 @@ export function registerAuthRoutes(app: FastifyInstance) {
 
   const strictLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
 
+  // Registro WifeApp: nombre de usuario + contraseña (correo opcional).
   app.post('/v1/auth/register', strictLimit, async (request, reply) => {
-    const body = parse(z.object({ email, password }), request.body);
+    const body = parse(
+      z.object({
+        username,
+        password,
+        email: email.optional(),
+      }),
+      request.body
+    );
+    const status = await usernameStatus(app.db, body.username);
+    if (!status.available) {
+      throw new HttpError(
+        409,
+        status.reason === 'reserved' ? 'USERNAME_RESERVED' : 'USERNAME_TAKEN',
+        status.reason === 'reserved'
+          ? 'Ese nombre de usuario no está permitido'
+          : 'Ese nombre de usuario ya está en uso'
+      );
+    }
     const hash = await bcrypt.hash(body.password, config.BCRYPT_COST);
 
     let user: UserRow;
     try {
       const { rows } = await app.db.query<UserRow>(
-        'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email, username',
-        [body.email, hash]
+        `INSERT INTO users (email, username, password_hash)
+         VALUES ($1, $2, $3)
+         RETURNING id, email, username`,
+        [body.email ?? null, body.username, hash]
       );
       user = rows[0]!;
     } catch (error) {
       if ((error as { code?: string }).code === '23505') {
+        const detail = String((error as { detail?: string }).detail ?? '');
+        if (detail.toLowerCase().includes('username')) {
+          throw new HttpError(409, 'USERNAME_TAKEN', 'Ese nombre de usuario ya está en uso');
+        }
         throw new HttpError(409, 'EMAIL_TAKEN', 'Ese correo ya tiene una cuenta');
       }
       throw error;
@@ -168,17 +192,31 @@ export function registerAuthRoutes(app: FastifyInstance) {
     };
   });
 
+  // Login con nombre de usuario o correo (`login` o `email` por compatibilidad).
   app.post('/v1/auth/login', strictLimit, async (request) => {
-    const body = parse(z.object({ email, password: z.string().min(1).max(256) }), request.body);
+    const body = parse(
+      z
+        .object({
+          login: z.string().min(1).max(254).optional(),
+          email: z.string().min(1).max(254).optional(),
+          password: z.string().min(1).max(256),
+        })
+        .refine((value) => Boolean(value.login?.trim() || value.email?.trim()), {
+          message: 'Escribe tu nombre de usuario o correo',
+        }),
+      request.body
+    );
+    const identifier = (body.login ?? body.email)!.trim().toLowerCase();
     const { rows } = await app.db.query<UserRow & { password_hash: string | null }>(
-      'SELECT id, email, username, password_hash FROM users WHERE lower(email) = $1',
-      [body.email]
+      `SELECT id, email, username, password_hash FROM users
+       WHERE lower(email) = $1 OR lower(username) = $1`,
+      [identifier]
     );
     const user = rows[0];
     const ok = await bcrypt.compare(body.password, user?.password_hash ?? dummyHash);
     // Las cuentas solo de Google no tienen contraseña: nunca entran por aquí.
     if (!user || !user.password_hash || !ok) {
-      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos');
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Usuario o contraseña incorrectos');
     }
     return { user: publicUser(user), ...(await issueTokens(app.db, user.id)) };
   });

@@ -33,6 +33,7 @@ async function step(name, fn) {
 }
 
 const run = randomUUID().slice(0, 8);
+const username = `smoke_${run.slice(0, 8)}`;
 const email = `smoke-${run}@example.com`;
 const password = 'clave-segura-123';
 let tokens;
@@ -51,36 +52,45 @@ await step('GET /ready (base de datos)', async () => {
 });
 
 await step('registro valida contraseña corta', async () => {
-  const res = await call('POST', '/v1/auth/register', { body: { email, password: '123' } });
+  const res = await call('POST', '/v1/auth/register', {
+    body: { username, email, password: '123' },
+  });
   assert.equal(res.status, 400);
   assert.equal(res.json.error.code, 'VALIDATION_ERROR');
 });
 
 await step('registro crea cuenta y devuelve tokens', async () => {
-  const res = await call('POST', '/v1/auth/register', { body: { email, password } });
+  const res = await call('POST', '/v1/auth/register', {
+    body: { username, email, password },
+  });
   assert.equal(res.status, 201);
   assert.equal(res.json.user.email, email);
+  assert.equal(res.json.user.username, username);
   assert.ok(res.json.accessToken && res.json.refreshToken);
   tokens = res.json;
 });
 
 await step('registro repetido -> 409', async () => {
   const res = await call('POST', '/v1/auth/register', {
-    body: { email: email.toUpperCase(), password },
+    body: { username: username.toUpperCase(), email: `otro-${run}@example.com`, password },
   });
   assert.equal(res.status, 409);
-  assert.equal(res.json.error.code, 'EMAIL_TAKEN');
+  assert.equal(res.json.error.code, 'USERNAME_TAKEN');
 });
 
 await step('login con clave incorrecta -> 401', async () => {
-  const res = await call('POST', '/v1/auth/login', { body: { email, password: 'otra-clave-123' } });
+  const res = await call('POST', '/v1/auth/login', {
+    body: { login: username, password: 'otra-clave-123' },
+  });
   assert.equal(res.status, 401);
 });
 
-await step('login correcto', async () => {
-  const res = await call('POST', '/v1/auth/login', { body: { email, password } });
-  assert.equal(res.status, 200);
-  tokens = res.json;
+await step('login correcto por usuario y por correo', async () => {
+  const byUser = await call('POST', '/v1/auth/login', { body: { login: username, password } });
+  assert.equal(byUser.status, 200);
+  const byEmail = await call('POST', '/v1/auth/login', { body: { email, password } });
+  assert.equal(byEmail.status, 200);
+  tokens = byEmail;
 });
 
 await step('rutas protegidas exigen token', async () => {
@@ -199,7 +209,7 @@ await step('ajustes: valores por defecto y actualización', async () => {
 
 await step('aislamiento: otro usuario no ve ni toca mis datos', async () => {
   const other = await call('POST', '/v1/auth/register', {
-    body: { email: `otro-${run}@example.com`, password },
+    body: { username: `otro_${run.slice(0, 8)}`, email: `otro-${run}@example.com`, password },
   });
   const t = other.json.accessToken;
   const list = await call('GET', '/v1/categories', { token: t });

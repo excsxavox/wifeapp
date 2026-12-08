@@ -124,7 +124,11 @@ try {
 
   await step('google vincula una cuenta con contraseña del mismo correo', async () => {
     const email = `v-${run}@example.com`;
-    const reg = await call('POST', '/v1/auth/register', { email, password: 'clave-segura-123' });
+      const reg = await call('POST', '/v1/auth/register', {
+        username: `v_${run}`,
+        email,
+        password: 'clave-segura-123',
+      });
     identities.set(`fake-token-${run}-cccccccccccccccccccc`, {
       sub: `sub-${run}-3`,
       email,
