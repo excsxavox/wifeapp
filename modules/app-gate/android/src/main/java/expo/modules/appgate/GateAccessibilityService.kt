@@ -178,6 +178,7 @@ class GateAccessibilityService : AccessibilityService() {
       return
     }
 
+    // Sesión en silencio al abrir. La burbuja solo sale al cerrar la app vigilada.
     GateStore.startSession(
       this,
       packageName,
@@ -185,7 +186,6 @@ class GateAccessibilityService : AccessibilityService() {
       "",
       browseOnly = false
     )
-    if (!bubble.isSettling) bubble.showIntent(packageName)
   }
 
   private fun maybeRemind(bubble: GateOverlay) {

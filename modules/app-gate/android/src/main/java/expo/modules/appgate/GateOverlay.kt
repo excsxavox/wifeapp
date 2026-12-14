@@ -130,7 +130,7 @@ class GateOverlay(private val service: AccessibilityService) {
   // Public API
   // ---------------------------------------------------------------------------
 
-  /** Entering a watched app: ask what the visit is for. */
+  /** Pregunta al abrir (modo antiguo). El servicio ya no la llama: la burbuja sale al cerrar. */
   fun showIntent(packageName: String) {
     val config = GateStore.getOverlayConfig(service)
     mode = Mode.INTENT
