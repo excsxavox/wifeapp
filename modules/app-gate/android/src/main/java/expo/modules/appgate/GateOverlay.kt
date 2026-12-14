@@ -66,6 +66,8 @@ class GateOverlay(private val service: AccessibilityService) {
   private var mode = Mode.NONE
   private var expanded = false
   private var reminder = false
+  /** true = la pregunta de tipo sale al cerrar la app vigilada (luego puede venir el monto). */
+  private var exitFlow = false
   private var selectedCategory = -1
   private var sideRight = true
   private var avatarY = -1
@@ -130,7 +132,12 @@ class GateOverlay(private val service: AccessibilityService) {
   // Public API
   // ---------------------------------------------------------------------------
 
-  /** Pregunta al abrir (modo antiguo). El servicio ya no la llama: la burbuja sale al cerrar. */
+  /** Primera pantalla al cerrar: categoría y si fue gasto o solo mirar. */
+  fun showExitPrompt(packageName: String) {
+    exitFlow = true
+    showIntent(packageName)
+  }
+
   fun showIntent(packageName: String) {
     val config = GateStore.getOverlayConfig(service)
     mode = Mode.INTENT
@@ -140,7 +147,7 @@ class GateOverlay(private val service: AccessibilityService) {
     selectedCategory = config.defaultCategoryFor(packageName)
     expanded = true
     render()
-    scheduleCollapse(12_000L)
+    scheduleCollapse(20_000L)
     GateStore.markPrompt(service, packageName)
     val (line, _) = copy(config.role, config.labelFor(packageName), null)
     val title = if (config.role == "esposo") "Tu esposo" else "Tu esposa"
@@ -182,6 +189,7 @@ class GateOverlay(private val service: AccessibilityService) {
     removeRoot()
     mode = Mode.NONE
     expanded = false
+    exitFlow = false
     targetPackage = null
     pendingId = null
   }
@@ -670,7 +678,31 @@ class GateOverlay(private val service: AccessibilityService) {
 
   private fun answerIntent(browseOnly: Boolean) {
     val session = GateStore.getSession(service)
-    if (session != null && session["packageName"] == targetPackage) {
+    val sameVisit = session != null && session["packageName"] == targetPackage
+
+    if (exitFlow) {
+      // Flujo al cerrar: solo mirar → se cierra; gasto → pantallá del monto.
+      if (browseOnly) {
+        if (sameVisit) GateStore.clearSession(service)
+        CompanionNotifier.cancel(service)
+        hide()
+        return
+      }
+      if (sameVisit) {
+        GateStore.updateSessionIntent(service, selectedCategory, false)
+      }
+      val id = GateStore.moveSessionToPending(service)
+      exitFlow = false
+      if (id == null) {
+        hide()
+        return
+      }
+      GateStore.setLastReminderAt(service, System.currentTimeMillis())
+      showSettle(id, isReminder = false)
+      return
+    }
+
+    if (sameVisit) {
       GateStore.updateSessionIntent(service, selectedCategory, browseOnly)
     }
     if (browseOnly) {
@@ -684,7 +716,18 @@ class GateOverlay(private val service: AccessibilityService) {
   private fun onClose() {
     when (mode) {
       Mode.INTENT -> {
-        // Closed without answering: we still ask the amount when they leave.
+        if (exitFlow) {
+          // Cerró sin elegir: deja el gasto pendiente para recordarlo después.
+          val session = GateStore.getSession(service)
+          if (session != null && session["packageName"] == targetPackage) {
+            GateStore.updateSessionIntent(service, selectedCategory, false)
+            GateStore.moveSessionToPending(service)
+          }
+          GateStore.setLastReminderAt(service, System.currentTimeMillis())
+          toast("Lo dejo pendiente. Te lo vuelvo a preguntar más tarde.")
+          hide()
+          return
+        }
         val session = GateStore.getSession(service)
         if (session != null && session["packageName"] == targetPackage) {
           GateStore.updateSessionIntent(service, selectedCategory, false)
@@ -746,11 +789,11 @@ class GateOverlay(private val service: AccessibilityService) {
     val hot = heat == "angry" || heat == "furious"
     return when {
       mode == Mode.INTENT -> if (wife) {
-        (if (hot) "Amor, esa categoría ya va muy justa…" else "Amor, ¿vas a gastar en $label?") to
-          "Elige la categoría. El monto te lo pregunto cuando salgas."
+        (if (hot) "Amor, esa categoría ya va muy justa…" else "Amor, ¿fue un gasto en $label?") to
+          "Elige la categoría. Si gastaste, te pido el monto."
       } else {
-        (if (hot) "Ojo, esa categoría ya va muy justa." else "¿Vas a gastar en $label?") to
-          "Elige la categoría. El monto te lo pregunto cuando salgas."
+        (if (hot) "Ojo, esa categoría ya va muy justa." else "¿Fue un gasto en $label?") to
+          "Elige la categoría. Si gastaste, te pido el monto."
       }
       reminder -> {
         val ago = item?.optLong("endedAt")?.let { timeAgo(it) } ?: "hace un rato"

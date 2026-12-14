@@ -137,11 +137,13 @@ class GateAccessibilityService : AccessibilityService() {
       return
     }
     val quiet = session["quiet"] as? Boolean ?: false
-    val pendingId = GateStore.moveSessionToPending(this) ?: return
-    if (showBubble && !quiet) {
-      bubble.showSettle(pendingId, isReminder = false)
-      GateStore.setLastReminderAt(this, System.currentTimeMillis())
+    // Sin burbuja (quiet / volver a WifeApp): deja el pendiente en silencio.
+    if (!showBubble || quiet) {
+      GateStore.moveSessionToPending(this)
+      return
     }
+    // Al cerrar: 1) tipo de gasto · 2) si gastó, el monto.
+    bubble.showExitPrompt(sessionPackage)
   }
 
   private fun onEnterWatched(bubble: GateOverlay, packageName: String) {
