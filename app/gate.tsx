@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
 
 import { removePendingExpense } from '@/modules/app-gate';
@@ -141,10 +141,15 @@ export default function GateScreen() {
       : worstSpentRatio(statuses);
 
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       style={styles.root}
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+    <ScrollView
+      style={styles.flex}
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled">
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag">
       <CompanionPrompt
         role={settings.companionRole}
         mood={moodFromRatio(moodRatio)}
@@ -234,6 +239,7 @@ export default function GateScreen() {
         disabled={busy}
       />
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -241,6 +247,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  flex: {
+    flex: 1,
   },
   content: {
     paddingHorizontal: 23,

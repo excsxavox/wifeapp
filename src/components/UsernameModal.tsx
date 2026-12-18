@@ -104,7 +104,8 @@ export function UsernameModal({ greeting, onSubmit, onCancel }: Props) {
       onRequestClose={saving ? undefined : onCancel}>
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 24 : 0}>
         <View style={styles.card}>
           <Text style={styles.title}>Elige tu nombre de usuario</Text>
           <Text style={styles.sub}>

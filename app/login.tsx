@@ -285,7 +285,8 @@ export default function LoginScreen() {
 
       <KeyboardAvoidingView
         style={[styles.sheetWrap, { marginTop: -36 }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}>
         <View
           style={[
             styles.sheet,
@@ -293,6 +294,7 @@ export default function LoginScreen() {
           ]}>
           <ScrollView
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             bounces={false}
             contentContainerStyle={styles.sheetContent}>

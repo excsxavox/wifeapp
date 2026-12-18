@@ -37,6 +37,20 @@ class GateAccessibilityService : AccessibilityService() {
     }
   }
 
+  /** Salida al inicio/recientes: termina la visita tras un pequeño debounce. */
+  private val leaveHome = Runnable {
+    try {
+      val bubble = overlay ?: GateOverlay(this).also { overlay = it }
+      if (SystemClock.uptimeMillis() < bubble.ignoreEventsUntil) return@Runnable
+      if (bubble.isShowing) return@Runnable
+      val sessionPackage = GateStore.getSession(this)?.get("packageName") as? String ?: return@Runnable
+      // Volvió a la misma app vigilada: no cerrar la visita.
+      if (lastPackage == sessionPackage) return@Runnable
+      finishSession(bubble, showBubble = true)
+    } catch (_: Exception) {
+    }
+  }
+
   override fun onServiceConnected() {
     super.onServiceConnected()
     try {
@@ -61,6 +75,7 @@ class GateAccessibilityService : AccessibilityService() {
 
   override fun onDestroy() {
     ui.removeCallbacks(drain)
+    ui.removeCallbacks(leaveHome)
     try {
       overlay?.hide()
     } catch (_: Exception) {
@@ -78,11 +93,26 @@ class GateAccessibilityService : AccessibilityService() {
       val packageName = event.packageName?.toString() ?: return
       // Content events fire dozens of times a second. Only a new package matters.
       if (!isWindow && packageName == lastPackage) return
-      lastPackage = packageName
 
       val bubble = overlay
       if (bubble != null && SystemClock.uptimeMillis() < bubble.ignoreEventsUntil) return
-      if (isTransient(packageName) || isKeyboard(packageName) || isRecentsOrLauncher(packageName, event.className?.toString())) return
+      if (isTransient(packageName) || isKeyboard(packageName)) return
+
+      val className = event.className?.toString()
+      if (isRecentsOrLauncher(packageName, className)) {
+        // Antes se ignoraba el launcher y la burbuja solo salía al abrir otra app.
+        // Ahora: ir al inicio/recientes = cerrar la visita (con debounce).
+        if (GateStore.getSession(this) == null) return
+        if (!isWindow && packageName == lastPackage) return
+        lastPackage = packageName
+        ui.removeCallbacks(leaveHome)
+        ui.postDelayed(leaveHome, LEAVE_HOME_DEBOUNCE_MS)
+        return
+      }
+
+      lastPackage = packageName
+      // Volvió a una app real: cancela el “cerré al inicio”.
+      ui.removeCallbacks(leaveHome)
 
       val previous = queuedPackage
       queuedPackage = packageName
@@ -115,12 +145,16 @@ class GateAccessibilityService : AccessibilityService() {
 
     if (sessionPackage != null && packageName != sessionPackage) {
       if (!isWindowChange) return
-      finishSession(bubble, showBubble = true)
+      // Ya estamos preguntando por la visita anterior: no reiniciar el flujo.
+      if (!bubble.isShowing) finishSession(bubble, showBubble = true)
+      return
     }
 
     val watched = GateStore.getWatchedPackages(this)
     if (watched.contains(packageName) && !GateStore.isInGrace(this, packageName)) {
-      if (sessionPackage != packageName) onEnterWatched(bubble, packageName)
+      if (bubble.isShowing) return
+      val active = GateStore.getSession(this)?.get("packageName") as? String
+      if (active != packageName) onEnterWatched(bubble, packageName)
       return
     }
 
@@ -218,8 +252,8 @@ class GateAccessibilityService : AccessibilityService() {
   }
 
   /**
-   * Recents and the launcher change the foreground window without the user
-   * leaving the visit. Showing the bubble there feels like it opened alone.
+   * Home / recents. Ya no se ignora del todo: si hay visita activa, al volver
+   * al inicio se cierra y sale la burbuja.
    */
   private fun isRecentsOrLauncher(packageName: String, className: String?): Boolean {
     val cls = className?.lowercase().orEmpty()
@@ -260,5 +294,6 @@ class GateAccessibilityService : AccessibilityService() {
 
   companion object {
     private const val RESUME_WINDOW_MS = 3 * 60_000L
+    private const val LEAVE_HOME_DEBOUNCE_MS = 220L
   }
 }

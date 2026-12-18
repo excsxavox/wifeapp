@@ -1,5 +1,7 @@
 import { ReactNode } from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -79,37 +81,49 @@ export function Screen({
     bg,
   ];
 
+  // Expo 58 Android es edge-to-edge: sin behavior el teclado tapa los inputs.
+  const avoidProps = {
+    style: styles.avoid,
+    behavior: 'padding' as const,
+    keyboardVerticalOffset: Platform.OS === 'ios' ? 8 : 0,
+  };
+
   if (!scroll) {
     return (
       <SafeAreaView style={safeStyle} edges={[...edges]}>
-        <View style={bodyStyle}>
-          {brand}
-          {heading}
-          {children}
-        </View>
+        <KeyboardAvoidingView {...avoidProps}>
+          <View style={bodyStyle}>
+            {brand}
+            {heading}
+            {children}
+          </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={safeStyle} edges={[...edges]}>
-      {brand}
-      <ScrollView
-        style={[styles.scroll, bg]}
-        contentContainerStyle={bodyStyle}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={!!refreshing}
-              onRefresh={onRefresh}
-              tintColor="#3A2A1F"
-            />
-          ) : undefined
-        }>
-        {heading}
-        {children}
-      </ScrollView>
+      <KeyboardAvoidingView {...avoidProps}>
+        {brand}
+        <ScrollView
+          style={[styles.scroll, bg]}
+          contentContainerStyle={bodyStyle}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl
+                refreshing={!!refreshing}
+                onRefresh={onRefresh}
+                tintColor="#3A2A1F"
+              />
+            ) : undefined
+          }>
+          {heading}
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -121,6 +135,9 @@ const styles = StyleSheet.create({
   },
   safeEdgeToEdge: {
     backgroundColor: colors.primary,
+  },
+  avoid: {
+    flex: 1,
   },
   scroll: {
     flex: 1,

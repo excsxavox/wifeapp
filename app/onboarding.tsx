@@ -1,8 +1,20 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { alertFailure, alertInfo, alertSuccess, alertWarning, confirmAction, showAlert, toastFailure, toastInfo, toastSuccess, toastWarning } from '@/src/domain/feedback';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   isAppGateAvailable,
@@ -46,6 +58,7 @@ const STEPS_ANDROID = [
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { categories, saveClassifiedApps, completeSetup, ready, reloadSettings, settings, updateLimit } =
     useBudget();
   const [step, setStep] = useState<Step>('welcome');
@@ -300,9 +313,172 @@ export default function OnboardingScreen() {
     );
   }
 
+  const selectedCount = Object.keys(selected).length;
+  const canContinueApps = !busy && !loadingApps && selectedCount > 0;
+
+  // Lista larga: scroll propio + botón flotante para no bajar hasta el final.
+  if (step === 'classify') {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+        <View style={styles.classifyTop}>
+          <Text style={styles.brand}>WifeApp</Text>
+          <Text style={styles.requiredNote}>Configuración obligatoria para el portero</Text>
+          <Text style={styles.title}>Paso 2 · Elige apps</Text>
+          <Text style={styles.body}>
+            Marca las apps con las que quieres que WifeApp interactúe. Sin marcar ninguna, el
+            portero no tiene qué vigilar.
+          </Text>
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Buscar Pichincha, Uber…"
+            placeholderTextColor={colors.inkFaint}
+            style={styles.search}
+            autoCapitalize="none"
+          />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filters}>
+            {(
+              [
+                'todas',
+                'elegidas',
+                'banca',
+                'comida',
+                'movilidad',
+                'entretenimiento',
+              ] as const
+            ).map((kind) => (
+              <Pressable
+                key={kind}
+                onPress={() => setFilterKind(kind)}
+                style={[styles.filterChip, filterKind === kind && styles.filterChipActive]}>
+                <Text
+                  style={[styles.filterText, filterKind === kind && styles.filterTextActive]}>
+                  {kind === 'todas'
+                    ? 'Todas'
+                    : kind === 'elegidas'
+                      ? 'Elegidas'
+                      : KIND_LABELS[kind]}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <View style={styles.metaRow}>
+            <Text style={styles.meta}>
+              {selectedCount} elegidas · {installed.length} detectadas
+            </Text>
+            <Pressable onPress={loadApps}>
+              <Text style={styles.reload}>Actualizar</Text>
+            </Pressable>
+          </View>
+          {loadingApps ? (
+            <ActivityIndicator color={colors.primary} style={{ marginVertical: 8 }} />
+          ) : null}
+          {loadError ? <Text style={styles.warn}>{loadError}</Text> : null}
+        </View>
+
+        <FlatList
+          data={visibleApps}
+          keyExtractor={(app) => app.androidPackage}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.classifyList,
+            { paddingBottom: 96 + Math.max(insets.bottom, 12) },
+          ]}
+          initialNumToRender={16}
+          windowSize={8}
+          removeClippedSubviews
+          ListEmptyComponent={
+            !loadingApps
+              ? () => (
+                  <Text style={styles.body}>
+                    No hay apps con ese filtro. Prueba “Todas” o Actualizar.
+                  </Text>
+                )
+              : undefined
+          }
+          renderItem={({ item: app }) => {
+            const isOn = Boolean(selected[app.androidPackage]);
+            const kind = selected[app.androidPackage] ?? app.suggestedKind;
+            return (
+              <View style={styles.appRow}>
+                <Pressable onPress={() => toggleApp(app)} style={styles.appMain}>
+                  <View
+                    style={[
+                      styles.check,
+                      isOn && {
+                        backgroundColor: colors.primary,
+                        borderColor: colors.primary,
+                      },
+                    ]}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.appLabel}>{app.label}</Text>
+                    <Text style={styles.appPkg}>{app.androidPackage}</Text>
+                  </View>
+                </Pressable>
+                {isOn ? (
+                  <View style={styles.kindRow}>
+                    {(
+                      [
+                        'banca',
+                        'comida',
+                        'movilidad',
+                        'entretenimiento',
+                        'otros',
+                      ] as AppKind[]
+                    ).map((k) => (
+                      <Pressable
+                        key={k}
+                        onPress={() => changeKind(app.androidPackage, k)}
+                        style={[styles.kindChip, kind === k && styles.kindChipActive]}>
+                        <Text style={[styles.kindText, kind === k && styles.kindTextActive]}>
+                          {KIND_LABELS[k]}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
+          }}
+        />
+
+        <View
+          style={[
+            styles.fabBar,
+            { paddingBottom: Math.max(insets.bottom, 12) },
+          ]}>
+          <PrimaryButton
+            label={
+              busy
+                ? 'Guardando…'
+                : selectedCount === 0
+                  ? 'Elige al menos 1 app'
+                  : `Continuar con ${selectedCount} app(s)`
+            }
+            onPress={saveAppsAndContinue}
+            disabled={!canContinueApps}
+          />
+        </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag">
         <Text style={styles.brand}>WifeApp</Text>
         <Text style={styles.requiredNote}>Configuración obligatoria para el portero</Text>
 
@@ -497,138 +673,6 @@ export default function OnboardingScreen() {
           </View>
         ) : null}
 
-        {step === 'classify' ? (
-          <View>
-            <Text style={styles.title}>Paso 2 · Elige apps</Text>
-            <Text style={styles.body}>
-              Marca las apps con las que quieres que WifeApp interactúe. Sin
-              marcar ninguna, el portero no tiene qué vigilar.
-            </Text>
-
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Buscar Pichincha, Uber…"
-              placeholderTextColor={colors.inkFaint}
-              style={styles.search}
-              autoCapitalize="none"
-            />
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filters}>
-              {(
-                [
-                  'todas',
-                  'elegidas',
-                  'banca',
-                  'comida',
-                  'movilidad',
-                  'entretenimiento',
-                ] as const
-              ).map((kind) => (
-                <Pressable
-                  key={kind}
-                  onPress={() => setFilterKind(kind)}
-                  style={[
-                    styles.filterChip,
-                    filterKind === kind && styles.filterChipActive,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.filterText,
-                      filterKind === kind && styles.filterTextActive,
-                    ]}>
-                    {kind === 'todas'
-                      ? 'Todas'
-                      : kind === 'elegidas'
-                        ? 'Elegidas'
-                        : KIND_LABELS[kind]}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            <View style={styles.metaRow}>
-              <Text style={styles.meta}>
-                {Object.keys(selected).length} elegidas · {installed.length} detectadas
-              </Text>
-              <Pressable onPress={loadApps}>
-                <Text style={styles.reload}>Actualizar</Text>
-              </Pressable>
-            </View>
-
-            {loadingApps ? (
-              <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
-            ) : null}
-            {loadError ? <Text style={styles.warn}>{loadError}</Text> : null}
-
-            {visibleApps.map((app) => {
-              const isOn = Boolean(selected[app.androidPackage]);
-              const kind = selected[app.androidPackage] ?? app.suggestedKind;
-              return (
-                <View key={app.androidPackage} style={styles.appRow}>
-                  <Pressable onPress={() => toggleApp(app)} style={styles.appMain}>
-                    <View
-                      style={[
-                        styles.check,
-                        isOn && {
-                          backgroundColor: colors.primary,
-                          borderColor: colors.primary,
-                        },
-                      ]}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.appLabel}>{app.label}</Text>
-                      <Text style={styles.appPkg}>{app.androidPackage}</Text>
-                    </View>
-                  </Pressable>
-                  {isOn ? (
-                    <View style={styles.kindRow}>
-                      {(
-                        [
-                          'banca',
-                          'comida',
-                          'movilidad',
-                          'entretenimiento',
-                          'otros',
-                        ] as AppKind[]
-                      ).map((k) => (
-                        <Pressable
-                          key={k}
-                          onPress={() => changeKind(app.androidPackage, k)}
-                          style={[
-                            styles.kindChip,
-                            kind === k && styles.kindChipActive,
-                          ]}>
-                          <Text
-                            style={[
-                              styles.kindText,
-                              kind === k && styles.kindTextActive,
-                            ]}>
-                            {KIND_LABELS[k]}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
-
-            <PrimaryButton
-              label={
-                busy
-                  ? 'Guardando…'
-                  : Object.keys(selected).length === 0
-                    ? 'Elige al menos 1 app'
-                    : `Continuar con ${Object.keys(selected).length} app(s)`
-              }
-              onPress={saveAppsAndContinue}
-              disabled={busy || loadingApps || Object.keys(selected).length === 0}
-              style={{ marginTop: 12 }}
-            />
-          </View>
-        ) : null}
-
         {step === 'pin' ? (
           <View>
             <Text style={styles.title}>Paso 3 · Código de emergencia</Text>
@@ -667,13 +711,38 @@ export default function OnboardingScreen() {
           </View>
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   content: { padding: 20, paddingBottom: 48 },
+  classifyTop: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 4,
+    backgroundColor: colors.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  classifyList: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  fabBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: colors.bg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   brand: {
     fontFamily: 'Manrope_800ExtraBold',
     fontSize: 28,
