@@ -5,6 +5,7 @@ App móvil para **controlar el gasto**: presupuesto por categoría, registro con
 | | |
 |---|---|
 | **Stack** | Expo SDK 58 · React Native · Expo Router · SQLite local |
+| **API** | `https://wiffe.innovamf.com` |
 | **Package Android** | `com.wifeapp.control` |
 | **Slug EAS** | `wifeapp` |
 
@@ -129,7 +130,8 @@ wifeapp/
 ├── modules/app-gate/         # Módulo nativo Android
 │   └── android/...           # AccessibilityService, GateOverlay (burbuja), GateStore
 ├── plugins/withAppGate.js    # Permisos overlay + QUERY_ALL_PACKAGES
-├── eas.json
+├── server/                   # API Docker (ver server/README.md)
+├── eas.json                  # EXPO_PUBLIC_API_URL=https://wiffe.innovamf.com
 ├── app.json
 └── metro.config.js           # wasm + headers COOP/COEP (web/SQLite)
 ```
@@ -145,11 +147,35 @@ El PIN de emergencia se guarda hasheado (SecureStore en nativo / localStorage en
 
 ---
 
+## Servidor (back) y URL de la app
+
+La app de producción consume el API desplegado:
+
+```bash
+EXPO_PUBLIC_API_URL=https://wiffe.innovamf.com
+```
+
+Esa URL ya está en `eas.json` (development, preview y production) y en `.env.example`.
+
+Comprueba el desplegado:
+
+```bash
+curl https://wiffe.innovamf.com/health
+curl https://wiffe.innovamf.com/ready
+```
+
+Qué debe tener el back, variables `.env`, Docker y cómo volver a subirlo: **[`server/README.md`](server/README.md)**.
+
+Login y registro (usuario, correo, Google) van contra ese servidor. El presupuesto del día a día sigue en el teléfono (SQLite).
+
+---
+
 ## Requisitos
 
 - Node 20+  
 - Cuenta Expo (para EAS Build)  
 - Android 10+ recomendado para el portero  
+- Para login con cuenta: el API en `https://wiffe.innovamf.com` (`/health` y `/ready`)  
 
 ---
 
